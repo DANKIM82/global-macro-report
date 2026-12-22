@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Macro Intelligence Report - Buy-Side L/S Desk</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --paper:#ffffff; --ink:#1a2230; --muted:#5b6675; --faint:#8a94a3;
+    --line:#dfe3ea; --line2:#eceff3;
+    --bar:#0d1422; --bar2:#161f33;
+    --long-ink:#0f6e5c; --long-bg:#e7f4f0; --long-line:#bfe3d9;
+    --short-ink:#b42318; --short-bg:#fdecea; --short-line:#f4c7c2;
+    --warn-ink:#b54708; --warn-bg:#fff5e6; --warn-line:#f5d9a8;
+    --rv-ink:#3538a8; --rv-bg:#ecedfb; --rv-line:#c9cbf2;
+    --f:#1f5fa8; --m:#7b3fb0; --v:#b06a00;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Noto Sans KR",Arial,sans-serif;font-size:13px;line-height:1.5;}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 18px 60px;}
+
+  /* Header bar */
+  .topbar{position:sticky;top:0;z-index:50;background:var(--bar);color:#e9edf3;
+    border-bottom:2px solid #2a3852;}
+  .topbar .inner{max-width:1280px;margin:0 auto;padding:12px 18px;
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px;}
+  .topbar h1{font-size:16px;font-weight:700;letter-spacing:.2px;color:#fff;}
+  .topbar .desk{font-size:11px;color:#9fb0c9;font-weight:600;text-transform:uppercase;letter-spacing:.08em;}
+  .topbar .asof{font-size:12px;color:#ffd58a;font-weight:600;margin-left:auto;}
+  .legend{max-width:1280px;margin:0 auto;padding:7px 18px;display:flex;flex-wrap:wrap;gap:6px 14px;
+    background:var(--bar2);color:#b9c4d6;font-size:11px;}
+  .legend b{color:#e9edf3;}
+  .tag{display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:700;
+    line-height:15px;vertical-align:baseline;}
+  .t-f{background:#e3edf8;color:var(--f);}
+  .t-m{background:#f1e8f8;color:var(--m);}
+  .t-v{background:#fbf0dd;color:var(--v);}
+  .t-verify{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);}
+  .t-pc{background:#fdecea;color:var(--short-ink);border:1px dashed var(--short-line);}
+
+  /* vintage banner */
+  .vintage{background:#fff8ec;border:1px solid var(--warn-line);border-left:4px solid var(--warn-ink);
+    padding:9px 13px;margin:16px 0;font-size:11.5px;color:#5a4a2e;border-radius:4px;}
+  .vintage b{color:var(--warn-ink);}
+
+  section{margin-top:26px;}
+  h2.sec{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:5px;margin-bottom:12px;
+    display:flex;align-items:baseline;gap:10px;}
+  h2.sec .n{font-size:11px;color:var(--faint);font-weight:700;}
+  h2.sec .hint{font-size:10.5px;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0;margin-left:auto;}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;background:var(--paper);font-size:12px;}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+  thead th{background:#eef1f5;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);font-weight:700;white-space:nowrap;}
+  tbody tr:nth-child(even){background:#fafbfc;}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .blotter td{font-size:11.5px;}
+  .dir{font-weight:700;font-size:11px;white-space:nowrap;}
+  .dir.long{color:var(--long-ink);}
+  .dir.short{color:var(--short-ink);}
+  .dir.rv{color:var(--rv-ink);}
+  .conv{font-weight:800;font-variant-numeric:tabular-nums;}
+  .convbar{display:inline-block;width:46px;height:6px;background:var(--line);border-radius:3px;
+    overflow:hidden;vertical-align:middle;margin-left:6px;}
+  .convbar i{display:block;height:100%;background:var(--ink);}
+  .inval{color:var(--short-ink);font-size:11px;}
+  .idtag{font-weight:800;color:var(--ink);}
+
+  /* manager note */
+  .note{background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--ink);
+    border-radius:4px;padding:13px 16px;}
+  .note ol{margin:0;padding-left:20px;}
+  .note li{margin:4px 0;}
+  .note .lead{font-weight:700;}
+
+  /* section cards grid */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:5px;overflow:hidden;
+    display:flex;flex-direction:column;}
+  .card .head{background:#101a2c;color:#fff;padding:9px 13px;}
+  .card .head .k{font-size:10px;color:#8fa3c2;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+  .card .head .t{font-size:14px;font-weight:700;margin-top:1px;}
+  .card .head .t small{font-weight:500;color:#b9c6da;font-size:11px;}
+  .card .body{padding:11px 13px;display:flex;flex-direction:column;gap:9px;}
+  .blk{}
+  .blk .lbl{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--rv-ink);
+    margin-bottom:3px;}
+  .blk .lbl.v{color:var(--v);}
+  .blk p{margin:0;font-size:11.8px;}
+  .blk ul{margin:0;padding-left:15px;}
+  .blk li{margin:2px 0;font-size:11.6px;}
+  .variant{background:var(--rv-bg);border:1px solid var(--rv-line);border-radius:4px;padding:8px 10px;}
+  .variant .lbl{color:var(--rv-ink);}
+  .cross{font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px;}
+  .cross b{color:var(--ink);}
+  .trig{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:4px;padding:7px 9px;}
+  .trig .lbl{color:var(--warn-ink);}
+  .trig li{margin:3px 0;}
+  .scn{display:flex;gap:6px;flex-wrap:wrap;}
+  .scn .s{flex:1;min-width:90px;border:1px solid var(--line);border-radius:4px;padding:5px 7px;font-size:10.8px;}
+  .scn .s .p{font-weight:800;font-size:13px;}
+  .scn .s.base{background:#f5f7fa;}
+  .scn .s.bull{background:var(--long-bg);} .scn .s.bull .p{color:var(--long-ink);}
+  .scn .s.bear{background:var(--short-bg);} .scn .s.bear .p{color:var(--short-ink);}
+  .scn .s.tail{background:#1a1f2e;color:#f0d089;border-color:#2a3247;} .scn .s.tail .p{color:#ffcf6b;}
+  .trades-inline{font-size:11px;}
+  .trades-inline code{background:#eef1f5;border:1px solid var(--line);border-radius:3px;padding:0 4px;
+    font-family:"Segoe UI","Noto Sans KR",monospace;font-weight:700;color:var(--ink);}
+
+  /* checklist */
+  .check li{margin:5px 0;font-size:12px;}
+  .pill{display:inline-block;background:#eef1f5;border:1px solid var(--line);border-radius:10px;
+    padding:0 7px;font-size:10px;font-weight:700;color:var(--muted);margin-right:6px;}
+
+  .foot{margin-top:30px;padding-top:12px;border-top:1px solid var(--line);
+    font-size:10.5px;color:var(--faint);}
+  a{color:var(--f);}
+
+  /* added 2026-11-23: mobile table wrapper + scorecard result badges */
+  .tblwrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .tblwrap table{min-width:720px;}
+  .res{display:inline-block;padding:0 6px;border-radius:3px;font-size:10px;font-weight:800;line-height:16px;white-space:nowrap;}
+  .res.paid{background:var(--long-bg);color:var(--long-ink);border:1px solid var(--long-line);}
+  .res.loss{background:var(--short-bg);color:var(--short-ink);border:1px solid var(--short-line);}
+  .res.flat{background:#eef1f5;color:var(--muted);border:1px solid var(--line);}
+  .badge-new{display:inline-block;background:var(--rv-ink);color:#fff;border-radius:3px;padding:0 5px;font-size:9.5px;font-weight:800;margin-left:4px;vertical-align:1px;}
+  .lin{font-size:10.5px;color:var(--muted);}
+  .errata{background:var(--short-bg);border:1px solid var(--short-line);border-left:4px solid var(--short-ink);border-radius:4px;padding:10px 14px;}
+  .errata li{margin:4px 0 4px 16px;font-size:11.8px;}
+  .today{background:var(--rv-bg);border:1px solid var(--rv-line);border-radius:4px;padding:8px 12px;margin-bottom:10px;font-size:12px;}
+  .today b{color:var(--rv-ink);}
+  .smallnote{font-size:10.5px;color:var(--muted);margin-top:5px;}
+  .trig li.hit{color:var(--short-ink);font-weight:600;}
+  @media (max-width:880px){.cards{grid-template-columns:1fr;}.topbar .asof{margin-left:0;}}
+  @media print{
+    body{background:#fff;font-size:10.5px;}
+    .topbar{position:static;}
+    .card,.note,table{break-inside:avoid;}
+    .cards{gap:10px;}
+    .vintage{background:#fff;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="inner">
+    <h1>Global Macro Intelligence Report</h1>
+    <span class="desk">Buy-Side L/S Desk · Geopolitical Trajectory · Daily Update</span>
+    <span class="asof">AS OF 2026-12-23 07:30 KST (수) · <b>일일 갱신(Daily)</b> · 레벨 12/22(화) 글로벌 종가(TradingView 12/23 06:55 KST) · <b>칩 수출통제 법안 첫 거래일: SOX −4.6%·NVDA −4.6%·KOSPI −2.2%·SK하이닉스 −5.2%</b>, 中 상무부 "서명 시 대응 조치" 경고(구체 보복 아님) → N7 conv 2 유지 · <b>Brent Feb 정산 $93.90(+3.6%)</b>, 이란 "유조선 4척 화재" 주장 → N3 Feb27 콜 옵션 만기 추정 12/28 → <b>롤 판정 12/24로 앞당김</b> · 컨퍼런스보드 소비자신뢰 92.2(컨센 102.0) · 2y 4.852%(N1 ~15bp) · 반증조건 도달 0건</span>
+  </div>
+  <div class="legend">
+    <span><b>신뢰도</b></span>
+    <span><span class="tag t-f">F</span> 검증가능 사실</span>
+    <span><span class="tag t-m">M</span> 시장 해석/컨센서스</span>
+    <span><span class="tag t-v">V</span> 전략가 추론/가정</span>
+    <span><span class="tag t-verify">⚠ verify</span> 단말 라이브 확인 필요</span>
+    <span><span class="tag t-pc">post-cutoff</span> 모델 컷오프 이후, 라이브 조회 기반</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="vintage">
+    <b>Data Vintage / Methodology.</b> 일일 갱신판(Daily). <b>12-23 판정(§0)</b>: 수요일 · 직전 전면판 12-21(2일 경과) · 블로터 반증조건 도달 0건(N1 2y 4.852%, 5.00%까지 ~15bp가 최근접) · 지배적 리스크 교체 사건 없음 — 칩 급락(SOX −4.6%)은 12-22판이 짚은 "기술 축 하방 꼬리"의 실현이고 유가 +3.6%는 우선순위 2 카드 Base 밴드($80-97) 안의 움직임이다. 시장 급변이 기존 논지를 확인하는 방향이면 일일 유지(12-05·12-11 선례) → <b>일일 유지</b>. 다음 전면 개정 12/28(월). 조사 구간 2026-12-22 07:30 ~ 12-23 06:55 KST(아시아 12/22 세션 + 美 12/22 세션). 레벨: TradingView 배치(12/23 06:55 KST, 12/22 종가) · 유가 정산 Bloomberg via Rigzone(Brent Feb $93.90·WTI Feb $84.34) · 美 지수 AP(BNN Bloomberg)·Company Chronicle 마감 · KOSPI·수급 서울경제·JoongAng(연합). 출처: Quartz(12/22, 中 상무부 대응 경고·법안명)·Motley Fool(12/22 장중)·Conference Board 보도자료(PR Newswire 12/22)·Reuters via Express Tribune(12/22, UKMTO·Jazan)·i24NEWS(Trump–Eisenkot 일정). 단일 출처·집계 사이트 수치에는 <span class="tag t-f">F</span>를 붙이지 않았다. <b>실행 전 모든 가격/레벨/포지셔닝은 단말에서 재확인(⚠ verify).</b><br><span class="smallnote">직전판(12-22, 일일) 방법론: 12/21 세션 1회, TV 배치 + DJ 유가 정산 + WSJ·Reuters 의회 표결. 상세 archive/2026-12-22.html.</span>
+  </div>
+
+  <!-- ============ 0. ERRATA ============ -->
+  <section>
+    <h2 class="sec">Errata <span class="n">직전판(12-22) 정정 1건 · 보완 2건 · 12-22판 Errata는 archive/2026-12-22.html</span></h2>
+    <div class="errata">
+      <ol>
+        <li><b>정정(캘린더): N3 "Feb27 콜 롤 판정 12/28"은 만기 당일일 가능성이 높다.</b> ICE Brent 선물 Feb27 최종거래일은 "인도월 전전월 마지막 영업일" = <b>2026-12-31</b>, 옵션은 그 <b>3영업일 전</b> → 12/30·29·28 역산으로 <b>12/28(월) 만기 추정</b> <span class="tag t-v">V</span> ⚠ verify(ICE 만기 캘린더 원문 미조회). Company Chronicle(12/22)도 "Feb Brent 계약은 12월 말 만기" <span class="tag t-m">M</span>. 12/24 조기 마감·12/25 휴장을 감안하면 12/28 판정은 롤 유동성을 잃는다 → <b>롤 판정을 12/24(목) 유럽 장으로 앞당긴다</b>(사이즈·상한 불변). §5.4 캘린더 검증 누락의 재발.</li>
+        <li><b>보완: 12/20(일) Jazan 항 부두 발사체 피격 — 근로자 1명 사망·2명 부상, "운영 영향 없음"</b>(사우디 국영 매체, Reuters via Express Tribune 12/22 · Company Chronicle 12/22 "Saudi statement") <span class="tag t-m">M</span> ⚠ verify(SPA 원문). 12-22판은 같은 날 Jeddah LPG 피격만 기록하고 "사상자 미공개"로 적어 <b>사우디 영토 내 사망</b>을 누락했다. 11/26 Jazan 정유소 사망(1명, 일부 가동 중단 — Al Jazeera·Saudi Gazette) 이후 사우디 에너지·항만 설비 사망은 두 번째 <span class="tag t-v">V</span>. 카드 2 트리거 판정: "걸프 도심 사망"(리야드 등 도심) 아님·"설비 생산 차질" 아님 → 미발동, 단 <b>근접 트리거 신설</b>(카드 2 참조).</li>
+        <li><b>보완: 법안 명칭.</b> 12-22판은 "AI Overwatch·MATCH·전용 방지 규정 패키지"로 적었으나, Quartz·Motley Fool(12/22)은 통과 법안을 <b>"Export Controls Modernization Act of 2026"</b>(AI 칩 수출 라이선스 강화 + 동맹의 반도체 장비 통제 정렬 촉구)로 명명 <span class="tag t-m">M</span>. 패키지 구성 법안과 최종 법안명의 관계(통합 법안 여부)는 congress.gov 미조회 ⚠ verify. 내용(칩 라이선스·동맹 장비 정렬)은 양쪽 일치.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ 1. PRIOR BOOK SCORECARD ============ -->
+  <section>
+    <h2 class="sec">Prior Book Scorecard <span class="n">(A) 일일 추적: 12-21 전면판 ref(12/18 종가) · 12/21 종가 → 12/22 종가 · (B) 06-26판 T1~T8 확정 채점</span><span class="hint">1주 채점은 12-28 전면판 · 12-21판 1주 채점은 archive/2026-12-21.html</span></h2>
+    <div class="tblwrap">
+    <table>
+      <thead><tr><th>Trade</th><th>Entry ref · 12-21 ref (12/18)</th><th>현재 레벨 (12/22 종가)</th><th>1일 변화 · Invalidation까지 거리</th><th>판정 · 다음 행동</th></tr></thead>
+      <tbody>
+        <tr><td><span class="idtag">N1</span> SOFR Sep27 receiver (<b>1/3</b>)</td><td class="num">2y 4.69-4.71% (11/27) · 4.820-4.822%</td><td class="num">2y <b>4.852%</b> (TV, 장중 4.831-4.865) · Treasury 곡선 4.85%(Company Chronicle 인용) ⚠ verify</td><td><span class="res flat">FLAT (−0.6bp)</span><br>5.00%까지 <b>~15bp</b></td><td>소비자신뢰 92.2(컨센 102.0, −10.2pt)·칩 급락에도 앞단 무반응 = 시장은 12/23 PCE를 기다린다 <span class="tag t-v">V</span>. 반증 미도달. <b>12/23 22:30 KST core PCE ≥0.3% m/m → 잔여 절반</b>(실행 이후 발표). N1+N4 합산 손실(NAV 0.4%) 단말 P&amp;L ⚠ verify.</td></tr>
+        <tr><td><span class="idtag">N3</span> Brent Feb27 105/125 C(<b>1/2</b>) + Aug27 80/65 P(<b>2/3</b>)</td><td class="num">Feb $90.84 (11/27) · Feb $90.02(TV)·Aug27 $79.94</td><td class="num">Feb <b>$93.90</b>(정산, Bloomberg via Rigzone) · Mar $91.34 · Aug27 <b>$82.50</b>(TV) ⚠ verify</td><td><span class="res flat">FLAT (양 레그 상쇄)</span><br>콜 $105까지 ~$11.1 · 풋 OTM $2.50 · 반증 0/2·0/2</td><td>Feb +3.6%·5일 ~+13%(Bloomberg) vs Aug27 +1.7% → 백워데이션 확대(Feb−Aug ~$11.4). 콜은 ITM 거리 축소에도 <b>옵션 만기 추정 12/28</b>(Errata 1) → 시간가치 소멸 중. <b>롤 판정 12/24로 앞당김</b>: Feb 정산 ≥$95 + 걸프 질적 트리거 1개 이상이면 Mar27 105/125로 롤(1/2 유지), 아니면 소멸 방치 <span class="tag t-v">V</span>. 풋은 시간가치만 남음, 유지.</td></tr>
+        <tr><td><span class="idtag">N4</span> USD/JPY Mar27 155/147 P</td><td class="num">158.6-158.9 · 161.80</td><td class="num"><b>161.675</b> (TV)</td><td><span class="res flat">FLAT (0.0%)</span><br>165까지 ~2.1%</td><td>"점진 + &gt;162 종가 2일" 0/2. BOJ 10월 의사록 시장 무반응(원문 미조회 ⚠ verify). 다음 촉매 12/25 도쿄 CPI.</td></tr>
+        <tr><td><span class="idtag">N6</span> UST 5s30s 스티프너</td><td class="num">58bp (11/27) · 55.0bp</td><td class="num"><b>55.6bp</b> (5y 4.862%·30y 5.418%, TV)</td><td><span class="res paid">PAID (+1.8bp)</span><br>45bp 규칙까지 ~11bp · 38bp까지 ~18bp</td><td>앞단 보합·30y +1.6bp 베어스티프(유가 +3.6%·소비자 기대인플레 5.4%) <span class="tag t-v">V</span>. 유지.</td></tr>
+        <tr><td><span class="idtag">N7</span> USD/CNH Mar27 6.80/7.00 C</td><td class="num">6.64-6.67 · 6.7066-6.7117</td><td class="num"><b>6.7107</b> (TV)</td><td><span class="res flat">FLAT (+0.06%)</span><br>6.55까지 ~2.4% · 반증 0 충족</td><td>中 상무부 "美가 이 길을 고집하면 대응 조치"(Quartz 12/22, Xinhua 인용) <span class="tag t-m">M</span> = <b>조건부 경고, 구체 보복 아님</b> → 사이즈업 트리거 미발동, conv 2 유지. 서명 여부 백악관 무논평 지속. 주식(SOX −4.6%)은 반응했으나 CNH는 무반응 = 테제의 FX 표현은 아직 싸다 <span class="tag t-v">V</span>.</td></tr>
+        <tr><td><span class="idtag">N8</span> USD/TWD Feb27 C</td><td class="num">32.94 (11/19) · 33.103</td><td class="num">33.101</td><td><span class="res paid">PAID (+0.3%)</span><br>시간 반증(2027-01 말) ~5주</td><td>TSMC −2.3%(NT$2,145)·칩 매도 → TWD 약세 복귀. 연말 PLA 창(12/29-30) 대기, conv 2 유지.</td></tr>
+        <tr><td><span class="idtag">N5</span> · <span class="idtag">N9</span></td><td class="num">N5 청산 ₩1,225,000 (12/18)</td><td class="num">SK하이닉스 ₩1,182,000(−5.2%) · KOSPI 5,173.41(−2.21%)</td><td><span class="res flat">0 NAV</span></td><td>외인 <b>13거래일 연속</b> 순매도(−₩1.13조, 서울경제) <span class="tag t-m">M</span> → 재진입 3조건 중 외인 전환 미충족, 청산 판단(12/18 ₩1,225,000)이 −3.5% 하락을 피했다 <span class="tag t-v">V</span>. 1/1 재심사 유지. N9(KOSPI 풋)는 VKOSPI 미확보로 미집행 — 오늘 같은 날이 비용이다 <span class="tag t-v">V</span>.</td></tr>
+        <tr><td><span class="idtag">N2</span> OAT-Bund (종결 12/21)</td><td class="num">원 entry 145-155bp · 134.3bp</td><td class="num">12/22 종가 141.6bp (OAT 4.657%·Bund 3.240%, TV)</td><td><span class="res paid">종결</span></td><td>청산 다음 날 스프레드 +5.2bp(OAT +8.8bp, 원인 미확인 ⚠ verify) → 청산 체결 밴드(134.3-136.4bp) 대비 유리한 청산 <span class="tag t-v">V</span>. 북 노출 0.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote"><b>일일 판정(12/21 → 12/22)</b>: 1일 PAID 2(N6·N8)·FLAT 5(N1·N3·N4·N7, N5/N9 0)·LOSS 0·반증 도달 0건. 칩 급락·유가 급등·소비자신뢰 급락이 같은 날 나왔지만 앞단 금리가 움직이지 않아 북 P&amp;L은 작았다 — 북이 "기술 축 꼬리"를 FX(N7)로만 들고 있어 주식 하락의 수익을 못 받았다는 점이 기록할 교훈 <span class="tag t-v">V</span>. 사전 규칙 집행: 없음. <b>신규 규칙</b>: N3 Feb27 콜 롤 판정 12/24(Errata 1) · 카드 2 사우디 설비 사망 근접 트리거.</p>
+    <div class="tblwrap">
+    <table>
+      <thead><tr><th>Trade</th><th>Entry ref</th><th>현재 레벨</th><th>결과</th><th>사후 판단 · 다음 행동</th></tr></thead>
+      <tbody>
+        <tr><td><span class="idtag">T1</span> Brent Sep26/Dec26 콜스프레드</td><td class="num">$74-80</td><td class="num">고점 $117.64 (Dec선물 10/30 정산)</td><td><span class="res paid">PAID</span></td><td>토픽사이드 컨벡시티 페이오프. 양방향 구조 <b>N3</b>로 교정.</td></tr>
+        <tr><td><span class="idtag">T3</span> OAT-Bund 10y 와이드너</td><td class="num">~69bp</td><td class="num">145-155bp (11/12-18)</td><td><span class="res paid">PAID</span></td><td>+~80bp <span class="tag t-v">V</span>. 잔여 <b>N2</b>로 승계 → 12/21 종결.</td></tr>
+        <tr><td><span class="idtag">T2</span> USD/JPY 풋스프레드 155/148</td><td class="num">~160</td><td class="num">158.6-158.9</td><td><span class="res loss">LOSS (세타)</span></td><td><b>N4</b>로 재설정.</td></tr>
+        <tr><td><span class="idtag">T4</span> USD/CNH 콜스프레드 7.05/7.30</td><td class="num">~6.81</td><td class="num">6.64-6.67</td><td><span class="res loss">LOSS</span></td><td>전제(8월 유예 만료) 오류. <b>N7</b>로 축소 재편.</td></tr>
+        <tr><td><span class="idtag">T5</span> 반도체 디커플링 RV</td><td class="num">데이터 미확보</td><td class="num">SK하이닉스 ₩1,113,000</td><td><span class="res loss">LOSS (추정) ⚠ verify</span></td><td>entry 미기재 → P&amp;L 산출 불가. <b>N5</b>로 재구성 → 12/18 종결.</td></tr>
+        <tr><td><span class="idtag">T6</span> EU 방산 vs Euro Stoxx 50 (0.5x)</td><td class="num">RHM ~€900</td><td class="num">RHM €772.60 (11/12)</td><td><span class="res loss">LOSS</span></td><td>0.5x 상한이 손실 절반 제한. 러-우 휴전 3회로 재진입 근거 더 약화.</td></tr>
+        <tr><td><span class="idtag">T7</span> Gold 콜스프레드 4200/4600</td><td class="num">~$4,040</td><td class="num">$3,658 (12/18, TV)</td><td><span class="res loss">LOSS</span></td><td>실질금리·달러 강세 지속. 재진입 없음.</td></tr>
+        <tr><td><span class="idtag">T8</span> UST 2s10s 스티프너</td><td class="num">데이터 미확보</td><td class="num">2s10s +16.3bp (12/18)</td><td><span class="res flat">판정 불가 ⚠ verify</span></td><td><b>N6</b>(5s30s)로 재표현.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- ============ 2. TRADE BLOTTER ============ -->
+  <section>
+    <h2 class="sec">Trade Blotter <span class="n">conviction 내림차순 · 12-23 일일: conv·사이즈 불변 · <b>N3 Feb27 콜 롤 판정 12/28 → 12/24</b> · 구조 불변(12-21 전면 재평가 승계)</span>
+      <span class="hint">defined-risk 옵션/스프레드 중심 · 북 전체는 long-vol, low-gross, delta≈flat</span></h2>
+    <div class="tblwrap">
+    <table class="blotter">
+      <thead>
+        <tr><th>Idea</th><th>Direction / Instrument</th><th class="num">Conv</th><th>Horizon</th><th>Invalidation (반증조건, 청산)</th><th>Sizing</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="idtag">N1</span> Fed 과잉긴축 → 2027 되돌림 <span class="lin">← conv 3.5 → 3 (위험선호 + 금리 상승 주간 손실)</span></td>
+          <td><span class="dir long">LONG front-end</span> SOFR Sep27 콜스프레드(receiver). 2027년 추가 인상 프라이싱 페이드. entry ref ZQZ26 95.955 · 2y 4.63-4.71% ⚠ verify</td>
+          <td class="num">3 <span class="convbar"><i style="width:60%"></i></span></td>
+          <td>3-9개월</td>
+          <td class="inval">2y &gt;5.00% 종가 2주 지속(12/22 4.852%, ~15bp) <b>또는</b> 1/27 FOMC 인상 + 성명에 추가 인상 시사 → 잔여 청산 · 12월 CPI(1월 중순) core ≥0.4% → 잔여 절반 · <b>N1+N4 합산 손실 NAV 0.4% 도달 → N4 절반 후 N1 잔여 절반</b></td>
+          <td>프리미엄 15-25 NAV bps의 <b>1/3</b> 유지 · 재확대(→2/3)는 12월 CPI core ≤0.2% + 1/27 동결 시사 동시 충족 시에만 · 12/23 core PCE ≥0.3% m/m → 잔여 절반 선제 축소(12-21 신설)</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N3</span> Hormuz 바이너리 양방향 <span class="lin">← conv 3 유지</span></td>
+          <td><span class="dir rv">RV / 2-way vol</span> LONG Brent Feb27 $105/$125 콜스프레드(1/2, 걸프 도심 사망·설비·美 함정 꼬리) + LONG Brent Aug27 $80/$65 풋스프레드(2/3, 합의 + 2027 공급과잉). entry ref Brent Feb $90.84 (11/27) ⚠ verify</td>
+          <td class="num">3 <span class="convbar"><i style="width:60%"></i></span></td>
+          <td>2-8개월</td>
+          <td class="inval">콜레그: Qatar 중재 합의 서명 + Hormuz 주간 통항 &gt;600척 회복. 풋레그: 美·이스라엘 대이란 공습 재개 + Brent &gt;$110 2주 지속</td>
+          <td>합산 프리미엄 상한 <b>18bps</b> · 콜 1/2 · 풋 2/3(Aug27 $82.50, OTM) · 풋 1/3 추가 익절: 美 보호 통항 주 &gt;400척 2주 · 콜 재확대: 걸프 도심 사망 / 사우디 설비 손실 / 美 함정 직접 공격 확인 · <b>Feb27 콜 옵션 만기 추정 12/28(선물 LTD 12/31의 3영업일 전) → Mar27 롤 여부 12/24 판정</b>(Feb 정산 ≥$95 + 걸프 질적 트리거 ≥1 → 롤, 아니면 소멸) ⚠ verify(ICE 만기일)</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N6</span> 텀프리미엄 스티프너 <span class="lin">← 유지 (주간 PAID)</span></td>
+          <td><span class="dir rv">RV</span> UST 5s30s 스티프너 (DV01 중립, 옵션화: 30y payer / 5y receiver). entry ref 58bp (11/27) ⚠ verify</td>
+          <td class="num">2.5 <span class="convbar"><i style="width:50%"></i></span></td>
+          <td>3-6개월</td>
+          <td class="inval">5s30s ≤38bp · 45bp 종가 시 절반 축소</td>
+          <td>DV01-light · N1과 합산 DV01 상한 NAV 1.0%/50bp</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N4</span> JPY 컨벡시티 (BOJ 1.50% 이후) <span class="lin">← conv 3 → 2.5</span></td>
+          <td><span class="dir long">LONG JPY</span> USD/JPY Mar27 풋스프레드 155/147. entry ref 158.6-158.9 ⚠ verify</td>
+          <td class="num">2.5 <span class="convbar"><i style="width:50%"></i></span></td>
+          <td>3개월</td>
+          <td class="inval">USD/JPY &gt;165 지속 (개입에도 7월 고점 ~164 돌파 = 개입 신뢰 상실) · "점진 + &gt;162 종가 2일" → 1/3 축소</td>
+          <td>프리미엄 10-15 NAV bps · 12/22 161.68 · N1+N4 합산 손실 한도 NAV 0.4% 적용 대상 1순위 · 다음 촉매 12/25 도쿄 CPI·1/21-22 BOJ</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N7</span> 미중 기술 축 + 1/10 휴전 만기 <span class="lin">← conv 2 유지 (12/22 中 상무부 조건부 경고 = 구체 보복 아님)</span></td>
+          <td><span class="dir long">LONG USD/CNH</span> Mar27 콜스프레드 6.80/7.00. entry ref 6.64-6.67 ⚠ verify</td>
+          <td class="num">2 <span class="convbar"><i style="width:40%"></i></span></td>
+          <td>~2개월</td>
+          <td class="inval">Board of Trade 상호관세 인하 합의 + 휴전 2027-01-10 이후 연장 + USD/CNH &lt;6.55 · 대통령 거부권 행사(veto) → conv 1.5 환원</td>
+          <td>프리미엄 5-8 NAV bps(불변) · 서명 또는 MOFCOM 구체 보복 확인 → 캡(≤40bps) 내 사이즈업 검토 · 휴전 연장 공식화 → 절반(≤2개월 단기 연장이면 1/3) · 관세 인하 동반 → 전량 청산</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N8</span> 대만 연말·무기판매 테일 <span class="lin">← 유지, 연말 창 명시</span></td>
+          <td><span class="dir long">LONG USD/TWD</span> Feb27 콜스프레드 (spot +3% / +7%). entry ref 32.94 (11/19) ⚠ verify</td>
+          <td class="num">2 <span class="convbar"><i style="width:40%"></i></span></td>
+          <td>~6주</td>
+          <td class="inval">2027-01 말까지 대규모 PLA 훈련 부재 + 美 대만 무기판매 공식 통보 없이 긴장 완화</td>
+          <td>프리미엄 5-8 NAV bps · 감시 창 12/29-30(2025 Justice Mission 1주년)</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N2</span> 프랑스 재정 스트레스 잔여 <span class="lin">← <b>청산 집행(12/21)</b></span></td>
+          <td><span class="dir rv">RV</span> Pay France 10y / Receive Germany 10y 잔여 1/6</td>
+          <td class="num">— <span class="convbar"><i style="width:0%"></i></span></td>
+          <td>종결</td>
+          <td class="inval">예정 청산 조건(양 예산 최종 채택) 12/18 충족 — 반증 도달 아님</td>
+          <td>1/6 → 0 <b>집행(12/21 개장)</b> · 체결 밴드 134.3-136.4bp ⚠ verify</td>
+        </tr>
+        <tr>
+          <td><span class="idtag">N5</span> · <span class="idtag">N9</span> <span class="lin">← 종결 / 보류</span></td>
+          <td>N5 SK하이닉스 vs SMH: 12/18 KRX 청산 완료 · N9 KOSPI200 Mar27 풋스프레드: 미집행 보류</td>
+          <td class="num">— <span class="convbar"><i style="width:0%"></i></span></td>
+          <td>—</td>
+          <td class="inval">N5 재진입 조건: 1/1 12월 반도체 수출 ≥$62.98bn + DRAM 12월 계약가 상승 + 외인 순매수 전환 · N9 재심사 조건: VKOSPI 단말 확보 + 이벤트 직후 아님</td>
+          <td>0 NAV bps · risk-off/아시아 클러스터 한도(≤40bps)는 유지</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote"><b>12-23 일일</b> <span class="tag t-v">V</span>: conv·사이즈 변경 없음. (1) N3: Feb27 콜의 실제 옵션 만기가 판정일(12/28)과 겹칠 가능성(Errata 1) → 판정만 12/24로 당기고 기준은 사전 명시(Feb ≥$95 + 질적 트리거). 콜 1/2·유가 축 상한 18bps 불변. (2) N7: 中 상무부 경고는 "서명 시" 조건부 → 사이즈업 대기. 칩 −4.6% 날 CNH +0.06%는 위안 레그가 여전히 미가격이라는 근거 <span class="tag t-v">V</span>. (3) 신규 없음: 연말 유동성(12/24 조기 마감·12/25 휴장) 원칙 유지, AI 칩 하방 롱볼은 데이터(VKOSPI·SOX IV) 확보 후 12/28 전면판에서 심사.<br><b>12-22 일일</b> <span class="tag t-v">V</span>: N7 conv 2 복원은 12-21판 사전 규칙의 기계적 집행이며 사이즈는 불변(서명·보복 확인 전 프리미엄 증액 금지). 의회 통과가 12-21판 미중 Base("하원 통과·상원 1월 이후")를 앞질렀다 → 미중 확률·우선순위 재평가는 서명 또는 中 구체 보복 확인 시(그 전이라도) 또는 12/28 전면판. risk-off/USD·아시아 축 N4+N7+N8 ≤40bps 캡 불변. 그 외 conv·사이즈·상관 클러스터 한도 전부 승계.<br><b>12-21 전면 재평가</b> <span class="tag t-v">V</span>: (1) <b>N1 conv 3.5 → 3</b>: 테제("둔화 속 인상 → 2027 되돌림")는 유지되나 12/17-18이 보여준 반대 사분면(위험선호 + 금리 상승)에서 잔여 1/3도 손실이 누적된다. 사이즈는 반증선이 18bp 남아 그대로, 대신 12/23 core PCE 선제 규칙과 N1+N4 합산 손실 한도를 붙인다. (2) <b>N4 conv 3 → 2.5</b>: BOJ 인상은 소진, 남은 촉매는 1월. (3) N3·N6·N8 유지, N7은 하원 표결 결과를 규칙으로 연결. (4) <b>신규 없음</b>: 연말 유동성(12/24 조기 마감·12/25 휴장)과 1주 채점 악화를 감안해 gross를 늘리지 않는다. 롱볼 후보(KOSPI·AI 신용)는 데이터(VKOSPI·HY 테크·네오클라우드 CDS) 미확보로 보류. <b>상관 클러스터 합산 상한</b>: (a) Fed 피벗 축 N1+N6 DV01 NAV 1.0%/50bp · "Fed 앞단 매파" 손실 한도 NAV 0.6%(N1·N4·N6) · <b>(d) 신설 "위험선호 + 금리 상승" 손실 한도 NAV 0.4%(N1·N4)</b> · (b) risk-off/USD·아시아 축 N4+N7+N8 프리미엄 ≤40bps · (c) 유가 축 N3 ≤18bps. 모든 옵션 만기는 Hard Catalyst Calendar 관련 날짜 이후(N1 Sep27 · N3 Feb27/Aug27 · N4 Mar27 · N7 Mar27 · N8 Feb27). <b>N3 Feb27 콜의 ICE 만기가 12월 말</b>로 임박 → 롤 판정 12/28(만기일 ⚠ verify).<br><span class="smallnote">12-15~12-20 일일 집행 기록: N3 풋 1/3 익절(12/15) · N5 0.125x 청산(12/18 KRX) · N9 미집행 종결(12/17) · N2 예정 청산 조건 충족(12/18) · 그 외 conv·사이즈 불변. 상세 archive.</span></p>
+  </section>
+
+  <!-- ============ 3. EXECUTIVE SUMMARY ============ -->
+  <section>
+    <h2 class="sec">Executive Summary <span class="n">Manager's Note · 번호 목록은 12-21 전면판 논지 승계 · 12-23 일일</span></h2>
+    <div class="note">
+      <div class="today"><b>오늘의 변화 (12-23).</b> (1) <b>칩 수출통제 법안의 첫 시장 가격: SOX −4.57% 9,662.63·NVDA −4.6% $134.93·Cadence −13.9%·Synopsys −10.7%</b>(Company Chronicle 마감) <span class="tag t-m">M</span>, S&amp;P −0.42% 7,318.07(5일 만의 하락)·Dow −0.04% <span class="tag t-m">M</span>(AP 교차). 아시아는 먼저 맞았다: <b>KOSPI −2.21% 5,173.41·SK하이닉스 −5.2%·외인 13거래일 연속 매도(−₩1.13조)</b> <span class="tag t-m">M</span>(서울경제·JoongAng 교차 → 지수 종가 <span class="tag t-f">F</span>). 中 상무부 "美가 고집하면 대응 조치" <span class="tag t-m">M</span>, 서명 여부 미정 → N7 conv 2 유지(조건부 경고 ≠ 구체 보복), CNH 6.711 무반응. (2) <b>Brent Feb 정산 $93.90(+3.6%, 5일 ~+13%)·WTI $84.34</b>(Bloomberg via Rigzone) <span class="tag t-m">M</span>: 이란 "유조선 4척 화재" 주장(IRNA, 독립 확인 없음)·UKMTO 12/21 Faw 남동 32nm 유조선 피격 + Hormuz 2척 화재 <span class="tag t-m">M</span> · 12/20 Jazan 항 근로자 사망(Errata 2). Aug27 $82.50 → N3 풋 OTM 확대, 콜은 $105까지 ~$11 + <b>옵션 만기 추정 12/28 → 롤 판정 12/24로 앞당김</b>. (3) 컨퍼런스보드 12월 소비자신뢰 <b>92.2</b>(11월 102.4, 컨센 102.0)·기대지수 73.8·1년 기대인플레 5.4% <span class="tag t-f">F</span>(Conference Board 보도자료) — 그러나 2y 4.852%(−0.6bp) 무반응, N1 반증선 ~15bp. <b>반증조건 도달 0건</b>, 최근접 N1. 실행 이후: 12/22 17:00 ET Trump–Eisenkot 회담 결과 · 12/23 22:30 KST PCE.<br><span class="smallnote">직전판(12-22) 오늘의 변화: 의회 칩 수출통제 패키지 통과(상원 만장일치·하원 331-0) → N7 conv 2 · Jeddah LPG 피격 · N2 청산 집행 · 한국 12/1-20 반도체 수출 역대 최대.</span></div>
+      <ol>
+        <li><span class="lead">지배적 리스크는 여전히 "둔화하는 경기에 인상하는 Fed"지만, 지난주 시장은 그 테제의 반대 사분면을 먼저 보여줬다.</span> 12/15 core PPI +0.4% <span class="tag t-f">F</span>(BLS)·Williams "내년 추가 긴축" 후 S&amp;P는 기록 대비 약 −11.9%(12/15, 계산)까지 갔다가 12/16-18 3일 반등으로 −6.7~−6.8%, VIX 17.4 <span class="tag t-m">M</span>. 동시에 2y는 4.67% → 4.82%, 1월 인상 ~80%(Newsquawk) <span class="tag t-m">M</span>. 즉 "주식 약세가 Fed를 멈춘다"가 아니라 <b>"주식 반등이 Fed의 연속 인상을 허락한다"</b>로 갔다 <span class="tag t-v">V</span>. 12/23 11월 PCE(core +0.2% m/m·3.3% y/y 컨센, TE·Reuters 폴) <span class="tag t-m">M</span>가 1/27 전 마지막 큰 인플레 데이터. 미국 42/23/35 → <b>45/22/33</b>(Bear 하향: 조정 영역 이탈·VIX 하락, Base 상향: 1월 인상 후 정지 경로 유지). Tail은 AI 신용 연쇄 유지.</li>
+        <li><span class="lead">중동(2위): 해상 공격의 빈도는 올랐고 질은 그대로다 — 가격은 빈도에 반응하기 시작했다.</span> 12/16-17 유조선 24시간 8척(Reuters 인용)·Basra 적재 중 피격·Aden만 실종 10명 → Brent Feb $83.17(12/15) → $90.02(12/18, TV) <span class="tag t-m">M</span>. 그러나 걸프 도시 사망·북걸프 적재 중단·美 함정 공격은 미확인이고, 해운 단체는 IRGC "기뢰" 주장을 부정(AFP) <span class="tag t-m">M</span>. 이란 내부 압력(해상 수출 3개월 중단·인플레 86%·대통령 탄핵안 주장)과 베를린 8개국(사우디 포함) "협상 우선" <span class="tag t-m">M</span> ⚠ verify은 Bull 쪽, 트럼프 "공세로 끝장낼 수도"(12/14, Errata 4) <span class="tag t-m">M</span>와 "Persian Gulf Strait Authority" 허가제는 Bear 쪽. 중동 47/28/25 → <b>45/26/29</b>, Base 밴드 $78-95 → <b>$80-97</b>. N3 구조 유지, Feb 콜 롤 판정 12/28.</li>
+        <li><span class="lead">동북아(3위): BOJ는 끝났고, 한국은 외인 매도가 데이터를 이기는 국면이 계속된다.</span> BOJ 1.50%(7-2) 발효(12/21) <span class="tag t-m">M</span> ⚠ verify, 엔은 161.80으로 오히려 약세. KOSPI 주간 +1.7% 5,150.48이지만 외인 11거래일 연속 순매도·SK하이닉스 자사주 종료 <span class="tag t-m">M</span>. 대만은 트럼프 "정책 불변·무기 패키지 보류"로 무기판매 꼬리는 약해졌지만 <b>2025-12-29 Justice Mission 선례</b> <span class="tag t-f">F</span>가 연말 창을 남긴다. 동북아 48/17/35 → <b>49/17/34</b>. N4 conv 2.5, N5 재진입 보류, N9 보류.</li>
+        <li><span class="lead">미중(4위로 상향): 관세 휴전은 "연장 기대, 공식화 없음", 기술 축은 의회가 움직인다.</span> 트럼프–시진핑 만찬(12/15) 무발표, Greer "1/10 전 시간 있다" <span class="tag t-m">M</span>. NDAA 부결(12/10, 197-224)로 멈춘 수출통제 3법안의 하원 단독 표결 추진(12/21) <span class="tag t-m">M</span> ⚠ verify, Lutnick "칩 위치 추적 의무 곧" <span class="tag t-m">M</span>, Micron "수출통제·中 수요 약세" 경고 <span class="tag t-m">M</span>. 시장은 반대로 "中 칩 수출 확대 기대"로 NVDA +11.8%(12/17)를 가격 → <b>기술 축의 하방 꼬리가 싸다</b> <span class="tag t-v">V</span>. 미중 60/18/22 → <b>56/15/29</b>. N7 conv 1.5, 하원 통과 시 2.</li>
+        <li><span class="lead">유럽(5위로 하향): 佛 예산 채택으로 지배 꼬리 소멸, 남은 것은 에너지·ECB 인상 사이클.</span> 2027 예산 최종 채택(12/18, 누계 불신임 14건 부결·적자 목표 GDP 5%) <span class="tag t-m">M</span> ⚠ verify · ECB +25bp 예금 2.75%(12/23 발효) <span class="tag t-f">F</span> · BOE 4% 동결 5-4 <span class="tag t-f">F</span> · 러 국방부 48시간 휴전 3회(12/24-26·12/31-1/2·1/6-8, AP·Al Jazeera) <span class="tag t-f">F</span>(12/14 발표). 유럽 57/25/18 → <b>65/22/13</b>, Base 밴드 OAT-Bund 120-145bp. 트레이드 없음(N2 청산).</li>
+        <li><span class="lead">북 구성.</span> long-vol·low-gross·delta≈flat. 변경: N2 청산(12/21) · N1 conv 3 · N4 conv 2.5 · 신규 없음. 상관 클러스터: (a) Fed 피벗 축 N1+N6 DV01 NAV 1.0%/50bp, "Fed 앞단 매파" 손실 한도 NAV 0.6%(N1·N4·N6) · <b>(d) "위험선호 + 금리 상승" 손실 한도 NAV 0.4%(N1·N4) 신설</b> · (b) risk-off/USD·아시아 축 N4+N7+N8 ≤40bps · (c) 유가 축 N3 ≤18bps. <b>세타예산 ~40-55 bps/분기</b>(N2·N5 이탈·N9 미집행으로 하향), N3 풋 내재가치·T1·T3 실현이익·N6 캐리로 상쇄. 합산 gross 상한 2.0x, 실 gross ~1.25x → N2 청산 후 ~1.2x <span class="tag t-v">V</span>. 연말 2주는 집행 최소화(유동성), 신규는 1/1 수출·12/23 PCE 이후.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ 4. SECTION CARDS ============ -->
+  <section>
+    <h2 class="sec">Section Cards <span class="n">우선순위 1-5 (12-21 재평가 승계 · 12-23 일일: 각 카드 12/22 경과·트리거 갱신)</span><span class="hint">각 카드 = 7단계 + Cross-Asset · 12-14 이전 일별 경과는 archive/2026-12-14.html, 12-15~20 일별은 archive</span></h2>
+    <div class="cards">
+
+      <!-- CARD 1 US -->
+      <div class="card">
+        <div class="head"><div class="k">Priority 1 · 유지 (Bear 하향)</div>
+          <div class="t">미국 통화·재정 / Policy Error Risk <small>(Fed 인상 사이클 · AI 주식·신용 · 텀프리미엄)</small></div></div>
+        <div class="body">
+          <div class="blk"><div class="lbl">1 · Temporal Evolution</div>
+            <ul>
+              <li>2026-02-20 대법원 IEEPA 관세 위법 · 05-22 Warsh 의장 취임 · 09-16 인상 3.75-4.00% · 11-03 중간선거 Democrats 양원(1/3~4 출범) <span class="tag t-f">F</span> <span class="tag t-pc">post-cutoff</span></li>
+              <li>11-12~12-04 AI 칩 급락·Huang 사임/복귀 · 10월 core PCE 3.3% · 매파 지표 주간 → 2y 4.85-4.88% · 12/4 NFP −6k·OpenAI 매출 정체 보도 <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-09 FOMC +25bp → 4.00-4.25%(12-0, 올해 2번째 인상)</b> · SEP 2027 4.6%(2회)·장기 3.4% · Warsh 커뮤니케이션 태스크포스(점도표는 새 관행 정착 전까지 유지) <span class="tag t-m">M</span> ⚠ verify(federalreserve.gov 원문 미조회)</li>
+              <li>12-10 CPI core +0.2% m/m 컨센 부합 · NVIDIA 10-Q 네오클라우드 보증 최대 $3.5bn·Nscale 공사 중단 → S&amp;P −2.91% · 12-12 CR 서명(2027년 3월) <span class="tag t-m">M</span></li>
+              <li><b>12-14~15</b>: S&amp;P 기록 대비 −10.7% → −11.9%(계산) · <b>11월 core PPI +0.4%(컨센 +0.2%)</b> <span class="tag t-f">F</span>(BLS) · Williams "내년 추가 긴축 적절" · 2y 4.67%(성장 우려 랠리) · VIX 25.4 · Oracle FCF −$24.4bn <span class="tag t-m">M</span></li>
+              <li><b>12-16~18</b>: 소매 0.0%·flash PMI 9개월 최저 → 그러나 <b>칩 급반등</b>(SOX 2일 +15.2%, 2002년 이후 최대 · NVDA 12/17 +11.8%) · 실업수당 181k → <b>2y +10.8bp 4.82%</b> · 트리플 위칭(~$8.3tn) · S&amp;P 7,293-7,301(기록 대비 −6.7~−6.8%) · VIX 17.40 · Williams(CNBC) "더 긴축적 정책 필요" · Micron −6.2%(수출통제·中 수요 경고) <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-18 프라이싱</b>: 1월 약 20bp(~80%) · Waller 12·1월 연속 인상 시사(Newsquawk) · 2027 상반기 2회 완전 가격(FXStreet)·2027 2회(LSEG via Reuters) <span class="tag t-m">M</span> · 주말(12/19-20) Fed 인사 신규 발언 미확인 · 이번 주 Fed 발언 일정 없음(FXStreet)</li>
+              <li><b>12-21</b>: S&amp;P +0.66% 7,349.16·Dow +0.45%·Nasdaq +0.52%(4일 연속, Alphabet·Meta 주도·칩 약세) · 2y 4.858%(+3.6bp)·10y 5.016% · <b>1/27 인상 85%·6월까지 추가 25bp 완전 가격</b> · DXY 8주 연속 상승(2023-07 이후 최장) 후 −0.2% 106.18 · VIX 17.0 · Siegel "Fed 과잉긴축 위험" <span class="tag t-m">M</span>(Reuters·Stocktwits) <span class="tag t-pc">post-cutoff</span></li>
+              <li><b>12-22</b>: <b>컨퍼런스보드 소비자신뢰 92.2</b>(11월 102.4, Reuters 컨센 102.0)·현재 119.9·기대 73.8·1년 기대인플레 5.4%·노동 격차 +5.9%(−6.3pt) <span class="tag t-f">F</span>(Conference Board) · 칩 급락에 S&amp;P −0.42% 7,318.07(5일 만의 하락)·Nasdaq −1.08% · 2y 4.852%·10y 5.02% 보합·30y 5.418% · VIX 17.34 · S&amp;P Global NVIDIA 등급 AA−·부정적 전망(내부통제, Company Chronicle 단일) <span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">post-cutoff</span></li>
+            </ul>
+          </div>
+          <div class="blk"><div class="lbl">2 · Transmission</div>
+            <p>1차: 에너지·서비스 → core PPI 0.4%·core PCE 3.3% y/y → Fed 연속 인상. 2차: 실질금리 상승 → AI 인프라 자본조달 비용(네오클라우드 보증·Oracle FCF 적자). 3차(12/16-18 신규): 칩 수요 뉴스(Micron–Apple·中 수출 기대)가 신용 우려를 덮으면 <b>주식 반등 → 금융여건 완화 → Fed 인상 정당화 → 앞단 상승</b> 경로가 열린다 <span class="tag t-v">V</span>. 결과: 정책 오류 테제의 "비용 실현" 시점이 1월 이후로 밀렸다.</p>
+          </div>
+          <div class="blk variant"><div class="lbl">3 · Current Pricing + Variant View</div>
+            <p><b>컨센서스</b> <span class="tag t-m">M</span>: 1월 +25bp ~80%, 2027 2회, 11월 core PCE +0.2% m/m·3.3% y/y(Reuters 폴), Q3 GDP 확정 4.3%.<br><b>Variant</b> <span class="tag t-v">V</span>: 시장은 이제 "주식 반등 + 1월 인상"을 동시에 가격한다. 비대칭은 두 갈래 — (i) 12/23 core PCE ≥0.3%면 1월 인상 + 추가 시사 경로가 굳어 N1 잔여가 반증선(5.00%)으로 간다(그래서 선제 절반 규칙), (ii) 1월 인상이 "마지막"으로 소통되고 Warsh 태스크포스가 점도표를 축소하면 앞단 불스티프(N1·N6 동시 이익). (ii)의 확률은 12-14판보다 낮지만 페이오프는 여전히 크다 → conv 3·사이즈 1/3. <b>촉매</b>: 12/22 소비자신뢰 · 12/23 PCE·GDP·내구재 · 1월 중순 CPI · 1/27 FOMC.</p>
+          </div>
+          <div class="blk"><div class="lbl">4 · Scenarios</div>
+            <div class="scn">
+              <div class="s base"><div>Base</div><div class="p">45%</div>1월 인상 후 정지 시사·점도표 개편. 2y 4.6-5.0%, 주식 레인지(기록 −5~−12%)</div>
+              <div class="s bull"><div>Bull</div><div class="p">22%</div>둔화 인정·2027 경로 삭제. 앞단 랠리, 주식 기록 회복</div>
+              <div class="s bear"><div>Bear</div><div class="p">33%</div>연속 인상(1·3월) → AI 자본조달·신용 이벤트, S&amp;P −15%+ 또는 2y &gt;5%</div>
+              <div class="s tail"><div>Tail</div><div class="p">~</div>네오클라우드 보증 연쇄 이행 + HY 테크 급확대 + 10y &gt;5.5%</div>
+            </div>
+          </div>
+          <div class="blk trades-inline"><div class="lbl" style="color:var(--rv-ink)">5 · Trade Expression</div>
+            <code>N1</code> SOFR Sep27 콜스프레드(1/3, conv 3) · <code>N6</code> 5s30s 스티프너(conv 2.5). 주식 아웃라이트 숏은 VIX 17.4·조정 이탈 국면에서 엣지 없음, AI 신용 롱볼은 데이터 확보 후.</div>
+          <div class="blk"><div class="lbl">6 · Portfolio Fit</div>
+            <p>N1·N4는 "위험선호 + 금리 상승"에서 같이 진다(1주 채점 확인) → 합산 손실 한도 NAV 0.4% 신설. N6는 기울기 노출이라 양 사분면에서 중립~이익 = 북의 금리 완충. N3 콜레그는 인플레 재가속 꼬리 헤지.</p></div>
+          <div class="blk trig"><div class="lbl">7 · Monitoring Triggers</div>
+            <ul>
+              <li class="hit">TRIGGERED 2026-12-01 · 2y ≥4.85% → N1 1/3 선제 축소 (집행 완료)</li>
+              <li class="hit">TRIGGERED 2026-12-09 · SEP 2027 추가 2회 → N1 2/3 → 1/3 (집행 완료)</li>
+              <li>If 12/23 11월 core PCE ≥0.3% m/m → N1 잔여 절반 선제 축소 (12-21 신설, 12-14판 "소매 + PCE" 규칙의 소매 조건 소멸분 대체; 12/21 컨센 +0.2%·y/y 3.4% Reuters) <span class="tag t-v">V</span></li>
+              <li>If 1/27 FOMC 인상 + 성명 추가 인상 시사 → N1 잔여 청산 · 12월 CPI core ≥0.4% → 잔여 절반</li>
+              <li>If N1+N4 합산 손실 NAV 0.4% 도달 → N4 절반 → 추가 악화 시 N1 잔여 절반 (12-21 신설) <span class="tag t-v">V</span></li>
+              <li>If S&amp;P 종가 기록 대비 −10% 이상 2일 + 1월 인상 확률 &lt;50% → N1 1/3 → 1/2 재확대 검토 (12/18 −6.7~−6.8% → 가격 조건 소멸 상태)</li>
+              <li>If HY 스프레드 급확대 + 2y &lt;4.4% → N1 일부 익절, N6 사이즈업</li>
+              <li>If 네오클라우드 지정 파트너의 NVIDIA 보증 이행 공시 또는 HY 테크 급확대 → AI 신용 꼬리 헤지 신규 검토</li>
+              <li>If Warsh 태스크포스가 1월 회의에서 점도표 폐지·축소 발표 → N1 1/3 → 1/2 검토 (12-21 신설) <span class="tag t-v">V</span></li>
+            </ul>
+          </div>
+          <div class="cross"><b>Cross-Asset Confirmation (주간 12/11 → 12/18):</b> rates(2y 4.71-4.76 → 4.82% · 5s30s 53.6 → 55.0bp · 10y 4.87-4.89 → 4.985%) · equity(S&amp;P 7,066 → 7,293-7,301 +3.3% · SOX 9,168 → 10,194 +11.2% · NVDA $127.53 → $141.22) · vol(VIX 23.24 → 17.40 · MOVE 87.6 → 87.1) · FX(DXY 105.50 → 106.44) · crypto(BTC $47.9k → $46.3k) → <b>주식 변동성↓·금리↑·달러↑</b> = 위험선호형 리플레이션, 12/4-11 주(성장 우려형)의 반대 <span class="tag t-v">V</span>. 정책 오류 테제의 "비용 실현"이 지연됐음을 뜻하고, N1 conv 하향·손실 한도 신설과 정합.</div>
+        </div>
+      </div>
+
+      <!-- CARD 2 MIDDLE EAST -->
+      <div class="card">
+        <div class="head"><div class="k">Priority 2 · 유지 (Bear 상향)</div>
+          <div class="t">중동 / Energy, Logistics and Inflation <small>(Hormuz · 원유 · 걸프 도심 · Houthi · 이란 내정)</small></div></div>
+        <div class="body">
+          <div class="blk"><div class="lbl">1 · Temporal Evolution</div>
+            <ul>
+              <li>06-17 Islamabad MoU → 07월 붕괴·美 봉쇄 재개(7/14) · 10-30 Brent Dec $117.64 · 11-13 IAEA HEU 검증 불가 <span class="tag t-f">F</span> <span class="tag t-pc">post-cutoff</span></li>
+              <li>11-26~12-13: 쿠웨이트 이탈리아인 2명 사망 · 리야드 도심 피격 4회(최대 13명 부상, 사망 없음) · CIA "이란 원유 12월 말 소진" · <b>12-10 이스라엘 Eisenkot 정부</b>("재공습 임박 필요 없다") · 12-11 Brent −6% · 이란 해상 수출 3개월 중단·인플레 86% <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-14~15</b>: 트럼프 G20 "美가 공세로 끝장낼 수도·이스라엘 결정은 이스라엘 몫" · "Pickaxe Mountain 재개 시 타격"(Errata 4) · Rezaei "봉쇄 돌파·美 함정 타격 첫 명령" · CENTCOM "국제 항로 기뢰 피격 없음" · <b>Brent Feb $83.17(4개월 최저)</b> <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-16~17</b>: <b>유조선 24시간 최소 8척 피격(원유선 6, 2월 이후 1일 최다)</b> — Basra 적재 중 드론·Fujairah STS·Ras Al Khafji 발사체·Aden만 Lilac(7명 실종)·Mulberry(3명 실종) · Houthi Jazan 발전소 타격 · 美 대사관 3개국 보안경보 · EIA −2.1mb · 트럼프 "Hormuz 완전 통제" · <b>Brent Feb $89.66</b> <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-18</b>: IRGC "무단 STS 환적선 제한 없이 집행" · Fujairah 항 드론 피격(선원 1명 부상) · <b>OFAC 이란 석유 관련 12개사·4명 제재</b> · <b>베를린 8개국(사우디 포함) "상선 공격 중단, 협상 우선"</b> · Qatar 총리 "중재 계속" · 정산 <b>Brent Mar $87.80</b>·WTI Feb $80.69(Newsquawk) / Brent Feb $90.02(TV) <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-19~20 (주말)</b>: IRGC "무단 항로 유조선 2척 기뢰 폭발·화재·표류"(Ghanam 북방·해협 동부, 선명·사상자 미공개) vs AFP·BIMCO·Intertanko "드론·대함미사일, 기뢰 아님" · 이란군 "Persian Gulf Strait Authority 허가 필수" · <b>12/20 이란 의원(Samsami) "Pezeshkian 탄핵안 제출", 사유 유가 수입 감소·고인플레</b>(NCRI 단일, 12/13 노동장관 탄핵안 부결 선례 — The National·Tasnim) <span class="tag t-m">M</span> ⚠ verify · <b>걸프 도시 사망 보고 없음</b></li>
+              <li><b>12-20~21</b>: <b>Houthi 드론 Jeddah Khazeen LPG 시설 타격(연합군 al-Malki 확인, 피해·사상자 미공개)</b> · Houthi "Jizan 항·동서 송유관 5번 펌프장" 주장(사우디 미확인) · 연합군 Ras Isa 항 공습 후 Houthi "홍해 항만" 경고 · 이란 STS 환적선 표적화 확대(CNBC TV18, Reuters 인용) · Rubio "해결에 더 가까워지지 않았다, 이란이 매일 밤 선박에 발사"(Fox) · 운용사 Brent·WTI 순매수 3배(12/15 주, Bloomberg) · <b>Brent Feb 정산 $90.61·WTI Feb $81.67</b>(DJ) <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-20~22</b>: <b>12/20 Jazan 항 부두 발사체, 근로자 1명 사망·2명 부상·운영 영향 없음</b>(사우디 국영 매체 via Reuters, Errata 2) · 12/21 UKMTO: Faw 남동 32nm 유조선 발사체 2발 피격, Hormuz 벌크선·유조선 화재 · 쿠웨이트군 "적대적 드론·미사일 위협" · 이란 "美가 이라크 남부에서 이란인 3명 살해, 고통스러운 보복"(이란 주장) · 트럼프 "이란은 크게 지고 있고 항복이나 합의를 원한다"(12/21 SNS) · <b>12/22 이란 "유조선 4척 화재"</b>(IRNA, IRGC 기뢰 주장 포함, CENTCOM·UKMTO 확인 없음) · IRGC "곧 美 봉쇄 돌파" · 사우디 10월 수출 6.27mb/d(JODI, 2월 이후 최고) · 美 SPR 259.4mb(1982년 이후 최저) · <b>Brent Feb 정산 $93.90(+3.6%)·WTI Feb $84.34(+3.3%)</b>(Bloomberg via Rigzone), CTA 숏 커버(Kpler) · BofA Blanch "전면 분쟁 복귀는 예상 안 함" · 12/22 17:00 ET Trump–Eisenkot Mar-a-Lago 회담(비공개, 결과는 실행 이후) <span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">post-cutoff</span></li>
+            </ul>
+          </div>
+          <div class="blk"><div class="lbl">2 · Transmission</div>
+            <p>1차: Hormuz 흐름 11월 11.8 → 12월 ~10.5mb/d(Kpler) <span class="tag t-m">M</span>, 근월 백워데이션(Feb-Mar ~$2.2, Feb-Aug ~$10). 2차: 이란의 지렛대 = 걸프 제3국 해상 비용 부과(공격 빈도↑) — 이제 <b>빈도가 근월물 가격에 전달되기 시작</b>(12/16-18 +$7) <span class="tag t-v">V</span>. 3차: 이란 국내 압력(탄핵안·단전·인플레)이 협상 유인을 키우지만, 강경파 축출이 아니라 대통령 공격 형태라 단기엔 대외 강경 지속 쪽 <span class="tag t-v">V</span>. 4차: 2027 공급과잉(IEA 2.5mb/d)이 원월물을 누른다.</p>
+          </div>
+          <div class="blk variant"><div class="lbl">3 · Current Pricing + Variant View</div>
+            <p><b>컨센서스</b> <span class="tag t-m">M</span>: 지정학 바닥 + 2027 과잉, IRGC 주장은 할인(해운 단체 반박), 원월 $80 안팎.<br><b>Variant</b> <span class="tag t-v">V</span>: 12-14판은 "질적 변화(사망)에서만 비선형"이라 봤는데 12/16-18은 <b>양적 변화(빈도)만으로 +8%</b>가 가능함을 보였다 → 콜레그 1/2 유지 근거 강화, 그러나 재확대는 여전히 질적 트리거에만. 풋레그는 이란 국내 압력·베를린 협상 기조로 합의 꼬리가 살아 있어 유지하되, Aug27 $80 경계에서 시간가치만 남았다. Bear 상향의 핵심은 美 단독 공세 발언(Errata 4)과 허가제 = 이란이 "통항 관리"를 제도화하려는 시도 <span class="tag t-v">V</span>. <b>촉매</b>: 12/23 EIA · Hormuz 주간 통항(UANI·JMIC) · 이란 의회 탄핵안 처리 · Feb27 만기 · 1/3 美 신의회(전쟁권한) · 6/6 OPEC+.</p>
+          </div>
+          <div class="blk"><div class="lbl">4 · Scenarios</div>
+            <div class="scn">
+              <div class="s base"><div>Base</div><div class="p">45%</div>소모전형 해상 공격 지속, 美 보호 통항. Brent $80-97</div>
+              <div class="s bull"><div>Bull</div><div class="p">26%</div>이란 내정 압력 → 교환안(Hormuz ↔ 제재 완화) 협상 개시. Brent &lt;$78</div>
+              <div class="s bear"><div>Bear</div><div class="p">29%</div>걸프 도심·설비 사망/피해, 美 함정 공격 또는 美 공세 재개. Brent &gt;$105</div>
+              <div class="s tail"><div>Tail</div><div class="p">~</div>사우디 핵심설비(Abqaiq) 피해 → Brent $130+</div>
+            </div>
+          </div>
+          <div class="blk trades-inline"><div class="lbl" style="color:var(--rv-ink)">5 · Trade Expression</div>
+            <code>N3</code> Feb27 105/125 콜스프레드(1/2, <b>12/24 Mar27 롤 판정</b> — 옵션 만기 추정 12/28) + Aug27 80/65 풋스프레드(2/3). 에너지주 아웃라이트 추격 금지.</div>
+          <div class="blk"><div class="lbl">6 · Portfolio Fit</div>
+            <p>N3 풋레그는 N1(디스인플레 → Fed 정지)과 양(+)상관, 콜레그는 N1의 꼬리 헤지. Bear 상향에도 콜 재확대를 질적 트리거로 묶어 유가 축 상한 18bps 유지.</p></div>
+          <div class="blk trig"><div class="lbl">7 · Monitoring Triggers</div>
+            <ul>
+              <li class="hit">TRIGGERED 2026-12-14 · Brent Aug27 &lt;$80 2거래일 → 풋 1/3 익절 (12/15 집행)</li>
+              <li>If 리야드·걸프 도심 피격 사망 또는 사우디의 대이란 직접 보복 → 잔여 콜 재확대·중동 우선순위 1 재평가 (12/7 이후 매일 미발동, 최근 12/22 미발동 — 12/20 Jazan 항 사망은 도심 아님)</li>
+              <li>If 사우디 에너지 설비 피격으로 생산·수출 차질 공식 확인(아람코·에너지부) → 콜 재확대 (12/20 Jeddah LPG 피격 확인 = <b>부분</b>, 손실·차질 미확인 → 미발동, 12-22 명시) <span class="tag t-v">V</span></li>
+              <li>If 사우디 에너지·항만 설비 피격 사망이 2주 내 1건 더(12/20 Jazan 항에 이어) 또는 운영 차질 동반 → 콜 1/2 → 2/3 재확대 (12-23 신설, 11/26 Jazan 정유소·12/20 Jazan 항 사망 누적) <span class="tag t-v">V</span></li>
+              <li>If IRGC·이란 해군의 美 함정 직접 공격 확인 → 콜 재확대·우선순위 재평가 (12/20까지 미발동)</li>
+              <li>If 이라크·쿠웨이트 북걸프 적재 터미널 적재 중단 공식 확인 → 콜 재확대 (12/16-17 Basra 피격, 중단 확인 없음 → 미발동)</li>
+              <li>If 해상 실종 10명(Lilac·Mulberry) 사망 확인 + 이란 소행 공식 귀속 → 콜 1/2 → 2/3 검토 (12-21 신설) <span class="tag t-v">V</span></li>
+              <li>If 이란–美 간접 협상 개시 공식 확인(Qatar·Oman·이라크) 또는 Pezeshkian 탄핵안 표결 상정 후 협상파 교체 → 콜 전량 정리 검토, 풋 유지 (12-21 보강) <span class="tag t-v">V</span></li>
+              <li>If "Persian Gulf Strait Authority" 허가제 시행 + 허가 미취득 선박 나포 확인 → 콜 유지·Bear 재평가 (12-21 신설) <span class="tag t-v">V</span></li>
+              <li>If 美 보호 하 Hormuz 통항 주 &gt;400척 2주 → 풋 1/3 추가 익절</li>
+              <li>If OPEC+ 2027 증산 합의(6/6) 또는 이라크 탈퇴 공식화 → 풋레그 사이즈업</li>
+            </ul>
+          </div>
+          <div class="cross"><b>Cross-Asset Confirmation (주간 12/11 → 12/18):</b> oil(Brent Feb $83.4-84.8 → $90.02 · Aug27 $77.47 → $79.94 · WTI ~$76.9 → $80.69 정산) · gold($3,727-3,731 → $3,658) · FX(DXY +0.9%) → <b>근월이 원월보다 빨리 올랐다</b>(Feb +~$5.9 vs Aug +$2.5) = 시장은 단기 공급 차질을 가격하고 2027 과잉은 유지 <span class="tag t-v">V</span>. 금 하락은 지정학 프리미엄이 아니라 실질금리·달러가 지배. 콜 유지·풋 경계와 정합.</div>
+        </div>
+      </div>
+
+      <!-- CARD 3 NE ASIA -->
+      <div class="card">
+        <div class="head"><div class="k">Priority 3 · 유지 (Bear 소폭 하향)</div>
+          <div class="t">동북아시아 / Yen, Memory Cycle and Taiwan <small>(BOJ · 한국 메모리·외인 · 대만 연말 창)</small></div></div>
+        <div class="body">
+          <div class="blk"><div class="lbl">1 · Temporal Evolution</div>
+            <ul>
+              <li>BOJ 09-18 인상 1.25% · 07-30~08-26 개입 누계 ¥15.4tn · BOK 11-26 3.25%(5-2) <span class="tag t-f">F</span> <span class="tag t-pc">post-cutoff</span> · 2025-12-29~30 PLA "Justice Mission 2025" 봉쇄형 훈련(美 무기판매 항의) <span class="tag t-f">F</span></li>
+              <li>12-01 한국 11월 반도체 수출 $62.98bn(+264.9%) <span class="tag t-f">F</span> · KOSPI 2주 연속 −5% 일(12/4·12/11) · 대만 MOEA 美 공조 환적 조사·NVIDIA 설명 요구(12/6·10) <span class="tag t-m">M</span></li>
+              <li><b>12-14~16</b>: 단칸 대형 제조업 27(1991년 이후 최고) · KOSPI 5,000 하회(12/15 장중 4,899.99)·외인 8일 −₩10.54tn · SK하이닉스 자사주 ~99% 소진 · 트럼프 "대만 정책 불변, $14bn 패키지 보류"(Xinhua·CBS) <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-17</b>: KOSPI +2.26% 5,153.66 · SK하이닉스 ₩20tn 자사주 12/16 종료(평균 ₩1,227,000) · 외인 10거래일 연속 순매도 <span class="tag t-m">M</span> ⚠ verify(KRX·DART)</li>
+              <li><b>12-18</b>: <b>BOJ +25bp → 1.50%(7-2, Asada·Sato 동결), 12/21 발효</b>, "계속 인상"·속도 무안내 · USD/JPY 160.92 → 161.80 · Nikkei 60,482 · KOSPI −0.06% 5,150.48 · 외인 11거래일 연속 · N5 KRX 청산 <span class="tag t-m">M</span> ⚠ verify(boj.or.jp·KRX)</li>
+              <li>12-19~20(주말): 한국·일본 정책 신규 사건 미확인 · PLA 명명 훈련 미확인 <span class="tag t-m">M</span></li>
+              <li><b>12-21</b>: <b>한국 12/1-20 수출 $78.86bn(+83.5%)·반도체 $39.28bn(+237.3%, 비중 49.8%) 역대 최대</b>, 일평균 +95.4%, 對中 +129%·對美 +109%(관세청 잠정, 서울경제·아시아경제) <span class="tag t-m">M</span> · KOSPI +2.72% 5,290.34·삼성 +4.21%·SK하이닉스 +1.80% ₩1,247,000 · <b>외인 12거래일 연속 순매도(−₩4,212억)</b>, 기관 +₩1.30조 · Nikkei 61,438.54(+1.6%) · TSMC NT$2,195(+3.3%) · USD/KRW 1,333.5 <span class="tag t-m">M</span> ⚠ verify(KRX)</li>
+              <li><b>12-22</b>: 美 칩 수출통제 법안 송부 첫 거래일 → <b>KOSPI −2.21% 5,173.41</b>(장중 5,152.49)·삼성 −3.61% ₩178,900·SK하이닉스 −5.21% ₩1,182,000·KOSDAQ −1.97% · <b>외인 13거래일 연속 순매도 −₩1.13조</b>(12/4 이후), 개인 +~₩1.0조 · USD/KRW 서울 15:30 1,339.3(−6.9원) <span class="tag t-m">M</span>(서울경제·JoongAng) · Nikkei −0.69% 61,013.53 · TSMC −2.3% NT$2,145 · USD/JPY 161.68 · BOJ 10월 의사록(원문 미조회) <span class="tag t-pc">post-cutoff</span></li>
+            </ul>
+          </div>
+          <div class="blk"><div class="lbl">2 · Transmission</div>
+            <p>1차: 美 AI 칩·신용 뉴스 → 한국·대만 증폭(외인). 2차: 수출 데이터 사상 최대 vs 외인 매도 지속 = 데이터보다 포지셔닝·자사주 수급이 가격 결정. 3차: 엔은 BOJ 인상에도 美 금리 상승에 끌려 약세 → 162-165가 개입 경계 구간. 대만: 군사 축(연말 창)과 규제 축(환적 조사)이 분리.</p>
+          </div>
+          <div class="blk variant"><div class="lbl">3 · Current Pricing + Variant View</div>
+            <p><b>컨센서스</b> <span class="tag t-m">M</span>: BOJ 1분기 추가 인상 낮은 확률, 메모리 외인 숏 지속, 대만 리스크 저평가.<br><b>Variant</b> <span class="tag t-v">V</span>: SK하이닉스 자사주 종료(12/16) 후 첫 1-2주가 한국 메모리의 진짜 수급 테스트다. 12/21 1-20일 수출·1/1 12월 수출이 강하면 외인 숏 커버가 비선형일 수 있으나, 그 전까지 RV 재진입은 정보 가치보다 시차 리스크가 크다. 엔은 도쿄 CPI(core 3.2% 예상)가 1월 연속 인상 기대를 만들지 못하면 N4의 시간가치가 소진된다 → conv 2.5. 대만은 무기판매 꼬리 약화에도 <b>연말 훈련 선례</b>가 시장에 가격되지 않았다(USD/TWD 33.10 무변화) → N8 유지. <b>촉매</b>: 12/21 1-20일 수출 · 12/22 BOJ 10월 의사록 · 12/25 도쿄 CPI · 12/28 BOJ 요약 의견 · 12/29-30 PLA 창 · 1/1 수출 · 1/21-22 BOJ.</p>
+          </div>
+          <div class="blk"><div class="lbl">4 · Scenarios</div>
+            <div class="scn">
+              <div class="s base"><div>Base</div><div class="p">49%</div>BOJ 점진·USD/JPY 157-164, 칩주 고변동 레인지, 외인 매도 둔화</div>
+              <div class="s bull"><div>Bull</div><div class="p">17%</div>수출이 AI 수요 재확인 → 외인 복귀·KOSPI 5,400+</div>
+              <div class="s bear"><div>Bear</div><div class="p">34%</div>美 AI 신용 전이 + 수출 둔화 또는 대만 연말 훈련. KOSPI −15%+, TWD↓</div>
+              <div class="s tail"><div>Tail</div><div class="p">~</div>대만 격리(quarantine) → 글로벌 반도체 공급 충격</div>
+            </div>
+          </div>
+          <div class="blk trades-inline"><div class="lbl" style="color:var(--rv-ink)">5 · Trade Expression</div>
+            <code>N4</code> USD/JPY Mar27 풋스프레드(conv 2.5) · <code>N8</code> USD/TWD Feb27 콜스프레드(conv 2) · <code>N5</code> 재진입 보류 · <code>N9</code> 보류.</div>
+          <div class="blk"><div class="lbl">6 · Portfolio Fit</div>
+            <p>N4·N8은 risk-off/아시아 클러스터(N7 포함 ≤40bps). N4는 "위험선호 + 금리 상승" 손실 한도(N1과 합산)의 1순위 축소 대상. N8은 북의 유일한 대만 군사 꼬리.</p></div>
+          <div class="blk trig"><div class="lbl">7 · Monitoring Triggers</div>
+            <ul>
+              <li class="hit">TRIGGERED 2026-12-17 · SK하이닉스 자사주 종료 + 외인 10거래일 순매도 → N5 청산 (12/18 KRX 집행)</li>
+              <li>If BOJ "점진" 고수 + USD/JPY &gt;162 종가 2일 → N4 1/3 축소 (12/18 0/2)</li>
+              <li>If 12/25 도쿄 core CPI ≥3.2% + 1월 BOJ 인상 OIS &gt;50% → N4 conv 3 복원 (12-21 신설) <span class="tag t-v">V</span></li>
+              <li>If 美 대만 무기판매 공식 통보 또는 PLA 명명 훈련(특히 12/29-30 창) → N8 사이즈업 (12-21 창 명시)</li>
+              <li>If 1/1 12월 반도체 수출 ≥$62.98bn + DRAM 12월 계약가 상승 + 외인 3일 순매수 → N5 0.25x 재진입 심사 (12-21 신설) <span class="tag t-v">V</span></li>
+              <li>If 1/1 12월 반도체 수출 MoM 감소 + 외인 매도 지속 → N9 재심사(VKOSPI 확보 전제)</li>
+              <li>If 대만 MOEA 자국 기업 처벌·수출통제 확대 공식 발표 → N7 재료(군사 축 N8과 구분)</li>
+            </ul>
+          </div>
+          <div class="cross"><b>Cross-Asset Confirmation (주간 12/11 → 12/18):</b> equity(KOSPI 5,064 → 5,150 +1.7% · Nikkei 57,564 → 60,482 +5.1% · SK하이닉스 +5.2% · TSMC NT$2,010 → 2,125 +5.7%) · rates(JGB 10y 2.541 → 2.683%) · FX(USD/JPY 161.39 → 161.80 · USD/KRW 1,325-1,328 → 1,342-1,344 · USD/TWD 33.05 → 33.10) → <b>주식 반등·JGB 금리 상승에도 아시아 통화 약세</b> = 美 금리·달러가 지배 <span class="tag t-v">V</span>. 한국이 Nikkei·TSMC 대비 덜 오른 것은 외인 매도 지속. N4 불리·N8 무반응과 정합.</div>
+        </div>
+      </div>
+
+      <!-- CARD 4 US-CHINA -->
+      <div class="card">
+        <div class="head"><div class="k">Priority 4 · 상향 (5 → 4)</div>
+          <div class="t">미중 관계 / Managed Friction, Tech Escalation <small>(1/10 휴전 · 의회 수출통제 · NVIDIA · 위안)</small></div></div>
+        <div class="body">
+          <div class="blk"><div class="lbl">1 · Temporal Evolution</div>
+            <ul>
+              <li>2025-10-30 Busan 합의 · 2026-05 트럼프 방중(Board of Trade) · <b>11-09 中 2차 연장(→2027-01-10)</b> · 11-19 BIS 원격접근 규정 <span class="tag t-f">F</span> <span class="tag t-pc">post-cutoff</span></li>
+              <li>11-25 USTR 301 과잉생산 관세안(中 최대 20%, 의견 1/5·공청회 1/25) <span class="tag t-f">F</span> · 12-01~09 Huang 청문회·NVIDIA 10-Q(대만 출하 벌금 가능) · DOJ Megaspeed 관련 기소 <span class="tag t-m">M</span></li>
+              <li><b>12-04~10 의회</b>: 수출통제 3법안(AI Overwatch·Chip Security·MATCH) NDAA 부착(Bloomberg 12/4·9) → <b>12/10 하원 NDAA 진행 표결 197-224 부결</b>(공화 14명 이탈) → 법안 정체 <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-14~16 G20 마이애미</b>: 트럼프–시진핑 만찬(12/15, 올해 4번째) → <b>휴전 연장·관세 인하 발표 없음</b>, Greer "1/10 전 시간 있다", 연장 시 ~2개월 · Xinhua "트럼프 칩 수출 확대 용의" · 中 보잉 250대·대두 · 中 11월 실물지표 전부 하회 <span class="tag t-m">M</span> ⚠ verify</li>
+              <li><b>12-17~18</b>: Lutnick 상원 은행위 "밀수 확실", "칩 위치 추적 의무 곧"(TheStreet) · 상원 은행위 NVIDIA 이사회·법무총괄 증언 요청 · Micron "수출통제·中 수요 약세" 경고 · <b>Politico: 하원 12/21(월) 복수 수출통제 법안 표결 추진</b>(TheStreet 인용) <span class="tag t-m">M</span> · CNH 6.7066-6.7117</li>
+              <li><b>12-20~21</b>: <b>수출통제 패키지 NDAA에서 분리 → 상원 12/20 만장일치 → 하원 12/21 331-0 통과, 대통령 서명 송부</b>(AI Overwatch·MATCH·전용 방지 규정 의무·벌칙 상향; 의회 칩 수출 통제권·칩 추적 의무) <span class="tag t-f">F</span>(WSJ·Reuters) · 中 외교부 Guo Jiakun "단호히 조치" · 네덜란드 Jetten 총리 "극히 현명하지 못함" · 백악관 무논평 · Huang 사내 "실망시켰다, 통제 강화"(보도) · Warren, NVIDIA $13bn Hugging Face 인수 DOJ 심사 촉구 <span class="tag t-m">M</span> · NVDA +0.2%·SMH −1.0%·CNH 6.709 <span class="tag t-pc">post-cutoff</span></li>
+              <li><b>12-22</b>: <b>中 상무부 "美가 이 길을 고집하면 대응 조치"</b>(Quartz, Xinhua 인용) — 서명 조건부 경고, 구체 조치 미적시 <span class="tag t-m">M</span> · 법안명 "Export Controls Modernization Act of 2026"(Errata 3) · 대통령 서명 대기, 백악관 무논평 · <b>SOX −4.57%·NVDA −4.6%·Marvell −7.6%·AMD −5.8%·AMAT −5.6%·Cadence −13.9%·Synopsys −10.7%</b>, MP Materials +11.7%(장중, 희토류 대응 헤지) <span class="tag t-m">M</span> · CNH 6.7107(+0.06%)·상하이 −0.59%·HSI +0.07% <span class="tag t-pc">post-cutoff</span></li>
+            </ul>
+          </div>
+          <div class="blk"><div class="lbl">2 · Transmission</div>
+            <p>1차: 관세 축은 Busan 상한 안에서 "연장 기대"로 안정. 2차: 기술 축은 의회(법안)·상무부(위치 추적)·DOJ(밀수 기소)로 집행 주체가 다변화 → 행정부의 "칩 수출 확대" 신호와 충돌 <span class="tag t-v">V</span>. 3차: 中 대응 카드(희토류·핵심광물 면제 1/10 만기)가 휴전 연장 협상과 묶여 있어, 의회 법안 통과가 1/10 협상의 변수로 들어온다.</p>
+          </div>
+          <div class="blk variant"><div class="lbl">3 · Current Pricing + Variant View</div>
+            <p><b>컨센서스</b> <span class="tag t-m">M</span>: 휴전은 1/10 전 단기(~2개월) 연장, 시장은 "中 칩 수출 확대" 기대(NVDA 12/17 +11.8%), CNH 6.70-6.72 안정.<br><b>Variant</b> <span class="tag t-v">V</span>: 주식은 행정부 신호(수출 확대)를, 의회는 반대(18개월 Blackwell급 금지)를 향한다. 하원 통과 → 상원(신의회 1/3 Democrats 다수)에서 오히려 통과 확률이 오를 수 있다 = <b>1월 초 기술 축 하방 꼬리가 싸다</b>. 中이 이를 휴전 연장 협상에 연결하면 1/10 바이너리가 되살아난다 → 우선순위 4로 상향, N7은 conv 1.5 유지(하원 통과 확인 시 2). 위안은 대미 수출 +40%·당국 안정 용인으로 하방(위안 약세) 속도는 느리다. <b>촉매</b>: 12/21 하원 표결 · 1/3 신의회 · 1/5 USTR 의견 마감 · 1/10 휴전 만기 · 1/25 공청회 · 2/17 BIS 유예 종료.</p>
+          </div>
+          <div class="blk"><div class="lbl">4 · Scenarios</div>
+            <div class="scn">
+              <div class="s base"><div>Base</div><div class="p">56%</div>1/10 전 단기 연장, 수출통제는 하원 통과·상원 1월 이후. USD/CNH 6.60-6.80</div>
+              <div class="s bull"><div>Bull</div><div class="p">15%</div>장기 연장 + Board of Trade 관세 인하 패키지. &lt;6.55</div>
+              <div class="s bear"><div>Bear</div><div class="p">29%</div>수출통제 법안 진전 → 中 희토류·핵심광물 대응, 연장 지연. &gt;6.85</div>
+              <div class="s tail"><div>Tail</div><div class="p">~</div>대만 무기판매 + 금융 제재 → 위안 갭 약세</div>
+            </div>
+          </div>
+          <div class="blk trades-inline"><div class="lbl" style="color:var(--rv-ink)">5 · Trade Expression</div>
+            <code>N7</code> USD/CNH Mar27 콜스프레드(conv 2, 12/21 하원 통과로 복원). 중국 주식·NVDA 아웃라이트 엣지 없음(행정부·의회 신호 충돌).</div>
+          <div class="blk"><div class="lbl">6 · Portfolio Fit</div>
+            <p>N7은 risk-off/USD 축(N4·N8)과 양(+)상관 — 대만 시나리오에서 동시 페이오프, 합산 캡 ≤40bps. "위험선호 + 금리 상승" 주간에도 N7은 USD 강세로 소폭 이익 → N4 손실의 부분 상쇄.</p></div>
+          <div class="blk trig"><div class="lbl">7 · Monitoring Triggers</div>
+            <ul>
+              <li class="hit">TRIGGERED 2026-12-21 · 하원 수출통제 패키지 통과(331-0) → N7 conv 1.5 → 2 (사이즈 불변)</li>
+              <li>If 대통령 서명(상원은 12/20 통과로 충족) 또는 BIS 대만 경유 환적 엔티티 지정 → N7 사이즈업 검토(캡 내) · 거부권 → conv 1.5 환원 (12-22 정비)</li>
+              <li>If 中 서명 후 희토류·핵심광물 수출 제한 또는 1/10 휴전 연장 협상 중단 공식화 → 미중 우선순위·Bear 확률 즉시 재평가 (12-22 신설) <span class="tag t-v">V</span></li>
+              <li>If 휴전 연장 공식화 → N7 절반 정리 · ≤2개월 단기 연장 → 1/3 정리 · 관세 인하 패키지 동반 → 전량 청산 (12/16 미발동 이후 유지)</li>
+              <li>If MOFCOM 구체적 보복(핵심광물 면제 철회) → N7 사이즈업 (12/22 "고집하면 대응" = 조건부 경고 → 미발동)</li>
+              <li>If USD/CNH &lt;6.55 → 반증 접근, N7 축소</li>
+              <li>If 美 재무부, 이란 원유 관련 中 대형 정유사·은행 제재 → N7 사이즈업, N3 콜 점검 (12/18 OFAC 12개사 제재는 대형 정유사·은행 아님 → 미발동, 원문 ⚠ verify)</li>
+            </ul>
+          </div>
+          <div class="cross"><b>Cross-Asset Confirmation (주간 12/11 → 12/18):</b> FX(USD/CNH 6.685 → 6.707-6.712 +0.3~0.4%, DXY +0.9% 대비 위안 상대 강세) · equity(HSI 22,227 → 22,007 −1.0% · 상하이 3,629 → 3,620) · semis(NVDA +10.7%) → <b>中 자산 정체 vs 美 칩 급등</b> = 시장은 기술 축을 "수출 확대" 쪽으로 가격, 의회 리스크는 미반영 <span class="tag t-v">V</span>. N7 유지·우선순위 상향과 정합.</div>
+        </div>
+      </div>
+
+      <!-- CARD 5 EUROPE -->
+      <div class="card">
+        <div class="head"><div class="k">Priority 5 · 하향 (4 → 5)</div>
+          <div class="t">유럽 / Fiscal Stress and Stagflation <small>(프랑스 채택 이후 · ECB 인상 · 러-우 휴전)</small></div></div>
+        <div class="body">
+          <div class="blk"><div class="lbl">1 · Temporal Evolution</div>
+            <ul>
+              <li>ECB 06-11 2.25% · 09-10 2.50% · OAT-Bund 10-02 150bp <span class="tag t-f">F</span> <span class="tag t-pc">post-cutoff</span> · 12-02 유로존 11월 HICP 3.7% <span class="tag t-m">M</span></li>
+              <li>佛 예산: 12/8 PLFSS 첫 49.3 → 12/11·14·16 불신임 연속 부결(RN 기권·불참) → <b>12/18 2027 예산 최종 채택</b>(누계 14건 부결, 신규 절감 ~€47bn, 적자 목표 GDP 5%, 2023년 이후 첫 시한 전 통과) <span class="tag t-m">M</span> ⚠ verify(Assemblée)</li>
+              <li><b>12-17 ECB +25bp → 예금 2.75%(12/23 발효)</b>·HICP 전망 2026·27 3.1% <span class="tag t-f">F</span> · <b>BOE 4.00% 동결(5-4)</b>, CPI 정점 2027 중반 ~4% <span class="tag t-f">F</span></li>
+              <li>러-우: 12/11 키이우·자포리자 공격 → <b>12/14 러 국방부 48시간 휴전 3회 발표(12/24-26·12/31-1/2·1/6-8, Kyiv 계속 교전 시 대응 경고)</b> <span class="tag t-f">F</span>(AP·Al Jazeera·Kyiv Independent) · 포로 교환 12/15-16 502명씩(newsonair) <span class="tag t-m">M</span> · 12/12 벨기에 정부 붕괴</li>
+              <li>12-18 베를린 8개국 외교장관 해운 안보 공동성명(Errata 5) · 12/21 유로존 12월 소비자신뢰 flash · 12/24 獨·伊 휴장 <span class="tag t-m">M</span></li>
+              <li><b>12-21~22</b>: ECB 인상 베팅 재형성으로 Bund·OAT 동반 상승(12/21, Investing.com) <span class="tag t-m">M</span> · <b>12/22 OAT 10y 4.657%(+8.8bp)·Bund 3.240%(+3.5bp) → OAT-Bund 141.6bp(+5.2bp)</b>, BTP-Bund 105.1bp — 佛 고유 재료 미확인(TV 단일) ⚠ verify · STOXX 600 +0.53% 650.55·DAX +0.59% <span class="tag t-m">M</span> <span class="tag t-pc">post-cutoff</span></li>
+            </ul>
+          </div>
+          <div class="blk"><div class="lbl">2 · Transmission</div>
+            <p>1차: 에너지 → HICP 3.1-3.7% → ECB 인상 사이클(3회). 2차: 佛 예산 채택으로 정치 꼬리는 2027 대선 사이클로 이연, 남은 스프레드는 적자 신뢰(5% 목표) 문제. 3차: 러-우 휴전 이행 → TTF·EUR 리프라이싱(1/8 이후 연장 여부).</p>
+          </div>
+          <div class="blk variant"><div class="lbl">3 · Current Pricing + Variant View</div>
+            <p><b>컨센서스</b> <span class="tag t-m">M</span>: 佛 리스크 소진, ECB 추가 인상 1회 내외, 휴전은 단기.<br><b>Variant</b> <span class="tag t-v">V</span>: 채택 후에도 OAT-Bund 134bp = "정치 이벤트 프리미엄"이 아니라 "구조적 적자 프리미엄"이 남았다는 뜻 → 단기 와이드닝 촉매는 등급(1월 이후 일정 ⚠ verify)뿐. 휴전 3회가 실제로 지켜지고 1/8 이후 연장되면 유럽 Bull이 커지지만, 이는 N3 풋레그로 이미 간접 표현. 유럽 카드에 신규 트레이드를 만들 엣지 없음 → 우선순위 5.</p>
+          </div>
+          <div class="blk"><div class="lbl">4 · Scenarios</div>
+            <div class="scn">
+              <div class="s base"><div>Base</div><div class="p">65%</div>예산 시행·휴전 부분 이행. OAT-Bund 120-145bp</div>
+              <div class="s bull"><div>Bull</div><div class="p">22%</div>휴전 연장·에너지 하락. &lt;120bp</div>
+              <div class="s bear"><div>Bear</div><div class="p">13%</div>등급 강등·헌법위원회 부분 위헌·휴전 붕괴. &gt;155bp</div>
+              <div class="s tail"><div>Tail</div><div class="p">~</div>TPI 부적격 + periphery 전이(벨기에 공백 포함)</div>
+            </div>
+          </div>
+          <div class="blk trades-inline"><div class="lbl" style="color:var(--rv-ink)">5 · Trade Expression</div>
+            <code>N2</code> 잔여 1/6 <b>12/21 청산 집행</b>(체결 134.3-136.4bp 밴드 ⚠ verify). 유럽 카드 잔여 트레이드 없음.</div>
+          <div class="blk"><div class="lbl">6 · Portfolio Fit</div>
+            <p>N2 청산으로 북의 유럽 금리 노출 0 → "위험선호 + 금리 상승" 시나리오 노출 일부 축소. 러-우 휴전은 N3 풋레그의 보조 재료.</p></div>
+          <div class="blk trig"><div class="lbl">7 · Monitoring Triggers</div>
+            <ul>
+              <li class="hit">TRIGGERED 2026-12-18 · 마지막 불신임 부결 + 2027 예산 최종 채택 → N2 잔여 청산(12/21 집행 완료)</li>
+              <li>If 헌법위원회 부분 위헌 또는 등급 강등 + OAT-Bund &gt;145bp → 佛 와이드너 신규 검토(2027 대선 사이클; 12/22 141.6bp, 가격 조건까지 ~3bp — 촉매 조건 미충족) <span class="tag t-v">V</span></li>
+              <li>If 러-우 12/24-26 휴전 이행 + 1/8 이후 연장 합의 → 유럽 Bull 상향·N3 풋 보유 근거 강화</li>
+              <li>If 휴전 기간 중 대규모 공습(민간인 다수 사망) → 휴전 붕괴로 판정, 에너지 리프라이싱 점검 (12-21 신설) <span class="tag t-v">V</span></li>
+            </ul>
+          </div>
+          <div class="cross"><b>Cross-Asset Confirmation (주간 12/11 → 12/18):</b> rates(OAT-Bund 129.4 → 134.3bp · BTP-Bund 102.0 → 101.6bp · Bund 3.124 → 3.175%) · FX(EUR/USD 1.0783 → 1.0665) · equity(STOXX 600 643.7 → 643.7 보합 · SX5E 6,075 → 6,121) → <b>佛 채택에도 스프레드 확대·EUR 약세</b> = ECB 인상 주간 Bund 매도와 달러 강세가 지배, 佛 고유 프리미엄은 이벤트가 아닌 구조 <span class="tag t-v">V</span>. N2 청산(이익 확정)과 정합.</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 5. SCENARIO MATRIX ============ -->
+  <section>
+    <h2 class="sec">Scenario Probability Matrix <span class="n">section × Base/Bull/Bear + Tail · 12-21 전면 개정(전 행 조정, 행 순서 = 새 우선순위)</span></h2>
+    <div class="tblwrap">
+    <table>
+      <thead>
+        <tr><th>Section</th><th class="num">Base</th><th>Base 자산임팩트</th><th class="num">Bull</th><th>Bull 자산임팩트</th><th class="num">Bear</th><th>Bear 자산임팩트</th><th>Tail (convexity 헤지)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><b>1 미국 통화·재정</b></td><td class="num">45%</td><td>1월 인상 후 정지 시사, 2y 4.6-5.0%</td><td class="num">22%</td><td>앞단 랠리, 주식 기록 회복</td><td class="num">33%</td><td>연속 인상 → AI 신용 이벤트, S&amp;P −15%+ 또는 2y &gt;5%</td><td>네오클라우드 보증 연쇄·HY 테크 급확대 <code>N6</code></td></tr>
+        <tr><td><b>2 중동 에너지</b></td><td class="num">45%</td><td>Brent $80-97</td><td class="num">26%</td><td>Brent &lt;$78</td><td class="num">29%</td><td>Brent &gt;$105</td><td>사우디 설비 피해 → $130+ <code>N3</code>(콜)</td></tr>
+        <tr><td><b>3 동북아</b></td><td class="num">49%</td><td>USD/JPY 157-164, 칩 고변동 레인지</td><td class="num">17%</td><td>외인 복귀·KOSPI 5,400+</td><td class="num">34%</td><td>AI 신용 전이·대만 연말 훈련, KOSPI −15%+, TWD↓</td><td>대만 격리 <code>N4</code> <code>N8</code></td></tr>
+        <tr><td><b>4 미중</b> <span class="lin">(5→4)</span></td><td class="num">56%</td><td>단기 연장, CNH 6.60-6.80</td><td class="num">15%</td><td>장기 연장 + 관세 인하</td><td class="num">29%</td><td>수출통제 진전 → 中 대응, CNH &gt;6.85</td><td>금융 제재 → 위안 갭 <code>N7</code></td></tr>
+        <tr><td><b>5 유럽</b> <span class="lin">(4→5)</span></td><td class="num">65%</td><td>OAT-Bund 120-145bp</td><td class="num">22%</td><td>&lt;120bp, 휴전 연장</td><td class="num">13%</td><td>&gt;155bp, 강등·위헌</td><td>TPI 부적격 → periphery 전이 (트레이드 없음)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote">확률은 전략가 주관 <span class="tag t-v">V</span>, 각 행 Base+Bull+Bear=100%, Tail은 합산 제외. <b>12-21 전면 개정 변경 사유</b>(12-14 대비): <b>미국 42/23/35 → 45/22/33</b> (S&amp;P 기록 대비 −11.9% → −6.7%로 조정 영역 이탈·VIX 25 → 17.4 → Bear↓; 1월 인상 ~80%·2y 4.82%로 "인상 후 정지" Base↑; 주식 반등이 Fed 인상을 허락하는 경로라 Bull은 소폭↓) · <b>중동 47/28/25 → 45/26/29</b> (유조선 1일 8척·근월 +$7 반등·트럼프 "공세로 끝장" 발언·허가제 → Bear↑; 이란 탄핵안 주장·베를린 8개국 협상 기조는 Bull 유지 근거이나 단일 출처; Base 밴드 $78-95 → $80-97) · <b>동북아 48/17/35 → 49/17/34</b> (BOJ 무사 통과·KOSPI 주간 반등 → Bear 소폭↓; 외인 11일 매도·Micron 경고·대만 연말 창이 Bear 유지) · <b>미중 60/18/22 → 56/15/29</b> (만찬 무발표·연장 미공식화 → Bull↓; NDAA 정체 후 하원 단독 표결 추진·Lutnick 추적 의무·Micron 中 경고 → Bear↑; 우선순위 5 → 4) · <b>유럽 57/25/18 → 65/22/13</b> (佛 예산 채택 = Base 실현, 정부 붕괴 꼬리 소멸 → Bear↓; 채택 후 스프레드 확대로 Bull은 소폭↓; 러-우 휴전 3회 F 확인; 우선순위 4 → 5). 12-15~12-20 일일판은 행 변경 없음(archive). <b>12-22 일일: 행 변경 없음.</b> 단, 미중 행의 Base 전제("수출통제는 하원 통과·상원 1월 이후")는 12/20-21 양원 통과로 이미 넘어섰다 → 서명 여부·中 대응이 확인되는 대로(늦어도 12/28 전면판) Base↓·Bear↑ 방향 재평가 예정 <span class="tag t-v">V</span>. 중동 Bear 근거에 사우디 설비 피격 확인(Jeddah LPG) 추가, 확률은 손실 확인 전 유지. <b>12-23 일일: 행 변경 없음.</b> 미중 Bear 근거(SOX −4.6%·中 상무부 조건부 경고) 누적, 중동 Bear 근거(Brent Feb $93.90·Jazan 항 사망) 누적 — 둘 다 Base 밴드(CNH 6.60-6.80·Brent $80-97) 안이고 질적 트리거(서명 + 구체 보복 / 도심 사망·설비 차질) 미충족 → 12/28 전면판에서 재평가 <span class="tag t-v">V</span>.</p>
+  </section>
+
+  <!-- ============ 6. CROSS-ASSET LEVEL DASHBOARD ============ -->
+  <section>
+    <h2 class="sec">Cross-Asset Level Dashboard <span class="n">현재(12/22 종가, 12/23 06:55 KST TV) vs 직전 전면 개정판(12-21 Full) ref(12/18 종가)</span><span class="hint">ref 열은 12/28 전면판까지 고정</span></h2>
+    <div class="tblwrap">
+    <table>
+      <thead><tr><th>자산</th><th class="num">현재 레벨 (12/22)</th><th class="num">직전 전면판 ref (12/18)</th><th>비고 · 신뢰도</th></tr></thead>
+      <tbody>
+        <tr><td>Fed funds 목표 / 1월 인상 프라이싱</td><td class="num"><b>4.00-4.25%</b> / ~85% (12/21)</td><td class="num">4.00-4.25% / ~20bp(~80%)</td><td>12/22 신규 프라이싱 미확보 → Reuters 12/21 값 승계 <span class="tag t-m">M</span> · CME FedWatch 원값 ⚠ verify</td></tr>
+        <tr><td>SEP 중앙값 2027 / 장기</td><td class="num">4.6% / 3.4%</td><td class="num">4.6% / 3.4%</td><td>불변 <span class="tag t-m">M</span> ⚠ verify</td></tr>
+        <tr><td>UST 2y</td><td class="num"><b>4.852%</b></td><td class="num">4.820-4.822%</td><td>TV(장중 4.831-4.865)·Treasury 곡선 4.85%(Company Chronicle 인용) 정합 · N1 5.00%까지 ~15bp ⚠ verify</td></tr>
+        <tr><td>UST 3m / 5y</td><td class="num">4.446% / 4.862%</td><td class="num">4.406% / 4.825%</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>UST 10y / 30y</td><td class="num"><b>5.020%</b> / 5.418%</td><td class="num">4.985% / 5.375%</td><td>TV · Company Chronicle "10y 5.02% 보합·30y 5.41%" 정합 <span class="tag t-m">M</span> (Motley Fool 장중 4.98%)</td></tr>
+        <tr><td>2s10s / 5s30s</td><td class="num">+16.8bp / <b>55.6bp</b></td><td class="num">+16.3bp / 55.0bp</td><td>계산값(TV) · N6 45bp 규칙까지 ~11bp</td></tr>
+        <tr><td>10y BEI / 실질</td><td class="num">데이터 미확보</td><td class="num">데이터 미확보</td><td>라이브 확인 필요 ⚠ verify · 소비자 1년 기대인플레 5.4%(Conference Board) <span class="tag t-f">F</span></td></tr>
+        <tr><td>MOVE</td><td class="num">86.90</td><td class="num">87.05</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>ECB 예금 / BOE / BOJ</td><td class="num">2.75% / 4.00% / <b>1.50%</b></td><td class="num">2.75% / 4.00% / 1.50%</td><td>ECB 12/23 발효 <span class="tag t-f">F</span> · BOE <span class="tag t-f">F</span> · BOJ 12/21 발효 <span class="tag t-m">M</span> ⚠ verify</td></tr>
+        <tr><td>Bund 10y / Gilt 10y</td><td class="num">3.240% / 5.033%</td><td class="num">3.175% / 5.017%</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>OAT-Bund 10y</td><td class="num"><b>141.6bp</b></td><td class="num">134.3bp</td><td>OAT 4.657%(+8.8bp, 원인 미확인) · N2 종결 후 · TV 단일 ⚠ verify</td></tr>
+        <tr><td>BTP-Bund 10y</td><td class="num">105.1bp</td><td class="num">101.6bp</td><td>BTP 4.291% · TV 단일 ⚠ verify</td></tr>
+        <tr><td>KTB 3y / BOK 기준</td><td class="num">3.475% / 3.25%</td><td class="num">3.556% / 3.25%</td><td>TV ⚠ verify</td></tr>
+        <tr><td>JGB 10y / 30y</td><td class="num">2.710% / 3.961%</td><td class="num">2.683% / 3.897%</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>DXY</td><td class="num"><b>106.13</b></td><td class="num">106.3-106.45</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>EUR/USD</td><td class="num">1.0701</td><td class="num">1.0665</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>USD/JPY</td><td class="num"><b>161.68</b></td><td class="num">161.80</td><td>TV 단일 · N4 165까지 ~2.1% ⚠ verify</td></tr>
+        <tr><td>USD/CNH</td><td class="num">6.7107</td><td class="num">6.7066-6.7117</td><td>TV 단일 · 칩 급락·中 경고에 무반응 · CNY fix 미확보 ⚠ verify</td></tr>
+        <tr><td>USD/KRW</td><td class="num"><b>1,336.8-1,339.3</b></td><td class="num">1,341.9-1,344.4</td><td>TV 글로벌 1,336.84 vs JoongAng 서울 15:30 1,339.3 → 밴드 <span class="tag t-m">M</span></td></tr>
+        <tr><td>USD/TWD</td><td class="num">33.101</td><td class="num">33.103</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>Brent Feb27 / Mar27</td><td class="num"><b>$93.90</b>(정산) / $91.34</td><td class="num">$90.02(TV) / $87.80(정산)</td><td>Feb 정산 Bloomberg via Rigzone(+3.6%)·TV $93.90 정합 <span class="tag t-m">M</span> · Mar TV 단일(Company Chronicle 장후 ~$91.45)</td></tr>
+        <tr><td>WTI Feb27</td><td class="num"><b>$84.34-84.46</b></td><td class="num">$80.69(정산)</td><td>정산 $84.34(Bloomberg via Rigzone) vs TV $84.46 → 밴드 <span class="tag t-m">M</span></td></tr>
+        <tr><td>Brent Aug27</td><td class="num"><b>$82.50</b></td><td class="num">$79.94</td><td>TV 단일 · 풋 80/65 OTM $2.50 ⚠ verify(ICE 정산)</td></tr>
+        <tr><td>OVX / TTF</td><td class="num">데이터 미확보 / 데이터 미확보</td><td class="num">데이터 미확보</td><td>⚠ verify</td></tr>
+        <tr><td>Gold / Silver</td><td class="num">$3,599 / $41.55</td><td class="num">$3,658 / $42.93</td><td>TV · Feb 금 선물 ~$3,613(−0.6%, Company Chronicle) 정합 <span class="tag t-m">M</span></td></tr>
+        <tr><td>S&amp;P 500 / NDX / Dow</td><td class="num"><b>7,318.07</b> / 27,528.26 / 49,781.23</td><td class="num">7,292.9-7,301.3 / 27,826.76 / 49,574.6-49,605.8</td><td>S&amp;P −0.42%·Dow −0.04%(Company Chronicle·AP 교차, TV 일치) <span class="tag t-f">F</span> · Nasdaq Comp 24,745.98(−1.08%)</td></tr>
+        <tr><td>SOX / NVDA / SMH / MU</td><td class="num"><b>9,662.63</b> / <b>$134.93</b> / $443.85 / $773.92</td><td class="num">10,194.41 / $141.22 / $470.61 / $806.37</td><td>SOX −4.57%·NVDA −4.6%·MU −3.3% Company Chronicle·TV 일치 <span class="tag t-m">M</span> · SMH TV 단일</td></tr>
+        <tr><td>AVGO / CRWV / NBIS / ORCL</td><td class="num">$388.94 / $52.27 / $93.03 / $118.06</td><td class="num">$391.05 / $55.51 / $106.17 / $120.46</td><td>TV 단일 · NBIS −6.4%·CRWV −4.7% ⚠ verify</td></tr>
+        <tr><td>Nikkei 225</td><td class="num">61,013.53</td><td class="num">60,482.13</td><td>TV 단일(−0.69%) ⚠ verify</td></tr>
+        <tr><td>KOSPI / SK하이닉스 / 삼성</td><td class="num"><b>5,173.41</b> / ₩1,182,000 / ₩178,900</td><td class="num">5,150.48 / ₩1,225,000 / ₩178,100</td><td>서울경제·JoongAng·TV 일치 <span class="tag t-f">F</span> · 외인 13거래일 연속 −₩1.13조 <span class="tag t-m">M</span></td></tr>
+        <tr><td>TAIEX / TSMC</td><td class="num">데이터 미확보 / NT$2,145</td><td class="num">데이터 미확보 / NT$2,125</td><td>TAIEX TV 조회 실패(연속) ⚠ verify(TWSE)</td></tr>
+        <tr><td>HSI / 상하이</td><td class="num">22,230.69 / 3,603.06</td><td class="num">22,006.65 / 3,619.74</td><td>TV 단일 ⚠ verify</td></tr>
+        <tr><td>STOXX 600 / SX5E / DAX</td><td class="num">650.55 / 6,173.04 / 25,939.93</td><td class="num">643.74 / 6,120.60 / 25,464.88</td><td>TV 단일 ⚠ verify · AP "유럽 소폭 상승" 방향 일치</td></tr>
+        <tr><td>VIX</td><td class="num"><b>17.34</b></td><td class="num">17.39-17.40</td><td>TV 단일(장중 18.22) ⚠ verify</td></tr>
+        <tr><td>Bitcoin</td><td class="num">$48.0k</td><td class="num">$46.3k (12/21 07:00)</td><td>TV Bitstamp(+6.8%, 원인 미확인) ⚠ verify</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote"><b>12-23 일일</b>: ref 열은 직전 전면판(12-21) 값 유지. 해소: STOXX 600 재확보(650.55) · USD/KRW 서울 종가(1,339.3, JoongAng) · Brent Feb 정산($93.90). 미확보: TAIEX·OVX·TTF·TOPIX·HSCEI·VKOSPI·TIPS/BEI·CNY fix·HY/IG 스프레드·네오클라우드 CDS·12/22 FedWatch·N2 체결가.</p>
+  </section>
+
+  <!-- ============ 7. TIMELINE AND IMPACT ============ -->
+  <section>
+    <h2 class="sec">Timeline and Impact Matrix <span class="n">12-14 전면 개정 이후 사건 압축 · 12-22판 이후 신규분 NEW</span><span class="hint">12-13 이전은 archive/2026-12-14.html · 일별 상세는 archive/2026-12-15~12-20</span></h2>
+    <div class="tblwrap">
+    <table>
+      <thead><tr><th>사건</th><th>발생시기</th><th>시장 반응 (re-pricing)</th><th>현재 영향도</th><th>신뢰도</th></tr></thead>
+      <tbody>
+        <tr><td>S&amp;P −1.15% 6,984.58, 기록 대비 −10.7%(조정 영역 재진입) · BOJ 단칸 대형 제조업 27 · 佛 불신임 4건 부결 · Oracle FCF −$24.4bn</td><td class="num">2026-12-14</td><td>2y 4.72% · VIX 24.5-24.9 · Brent Feb $84.78</td><td>Med (12-15판에서 판정)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>트럼프 G20 "美가 공세로 끝장낼 수도, 이스라엘 재공습은 이스라엘 결정" · 12/15 "Pickaxe Mountain 재개 시 타격" (Errata 4, 보완)</td><td class="num">2026-12-14~15</td><td>Brent 무반응(4개월 최저로 하락)</td><td>Med (중동 Bear 상향 근거)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 11월 core PPI +0.4%(컨센 +0.2%)</b> · Williams "내년 추가 긴축" → S&amp;P −1.30% 6,893(기록 대비 −11.9%) · KOSPI 5,000 하회</td><td class="num">2026-12-15</td><td>2y 4.67%(성장 우려) · 5s30s 57bp · VIX 25.4 · Brent Feb $83.17</td><td>High (N1·N6 이익 → 12/17 반납)</td><td><span class="tag t-f">F</span>(BLS) <span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>트럼프–시진핑 만찬: 휴전 연장·관세 인하 발표 없음, Greer "1/10 전 시간 있다" · Xinhua "칩 수출 확대 용의"</td><td class="num">2026-12-15 밤 ET</td><td>CNH 6.718 · SOX +6.0%(12/16)</td><td>Med (N7 유지, 미중 Bull↓)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>유조선 24시간 최소 8척 피격</b>(Basra 적재 중·Fujairah·Ras Al Khafji·Aden만 실종 10명) · IRGC "해협 관리 새 국면" · EIA −2.1mb</td><td class="num">2026-12-16~17</td><td><b>Brent Feb $83.17 → $89.66</b>(2일 +7.8%) · Aug27 $80.47</td><td>High (N3 풋 OTM 복귀, "빈도 → 가격" 전달 첫 확인)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 칩 2일 급반등 SOX +15.2%</b>(2002년 이후 최대) · NVDA +11.8% · Micron–Apple · 中 칩 수출 기대 → S&amp;P 7,196.6 · 실업수당 181k → 2y +10.8bp 4.82%</td><td class="num">2026-12-16~17</td><td>VIX 20.4 · 5s30s 54.6bp · DXY 106.1-106.6</td><td>High (<b>"위험선호 + 금리 상승" 사분면</b> → N1·N4·N5 동반 손실)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>Micron FQ1 $63.61bn·FQ2 가이던스 $68bn <span class="tag t-f">F</span>(SEC 8-K) → 12/18 −6.2%(수출통제·中 수요·데이터센터 규제 경고) · SK하이닉스 ₩20tn 자사주 종료(12/16)·외인 11일 매도 → N5 청산</td><td class="num">2026-12-16~18</td><td>MU $806.37 · SK하이닉스 ₩1,225,000</td><td>High (N5 종결, 재진입 보류)</td><td><span class="tag t-f">F</span> <span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>ECB +25bp 예금 2.75% · BOE 4% 동결(5-4)</td><td class="num">2026-12-17</td><td>Bund +7.7bp · Gilt +7.2bp · EUR +0.5%</td><td>Med (유럽 Base 내)</td><td><span class="tag t-f">F</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>Lutnick 상원 은행위 "밀수 확실"·"칩 위치 추적 의무 곧" · 상원 은행위 NVIDIA 이사회 증언 요청 · Politico "하원 12/21 수출통제 법안 표결 추진"</td><td class="num">2026-12-17~18</td><td>NVDA +11.8%(시장은 반대 방향 가격) · CNH 6.71</td><td>Med-High (미중 우선순위 4로 상향, Errata 1)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>BOJ +25bp → 1.50%(7-2)</b>, "계속 인상"·속도 무안내 · KOSPI 5,150.48 · N5 KRX 청산</td><td class="num">2026-12-18</td><td>USD/JPY 160.92 → 161.80 · JGB 10y 2.683%</td><td>Med (N4 conv 하향)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>佛 2027 예산 최종 채택</b>(누계 14건 불신임 부결, 적자 목표 5%)</td><td class="num">2026-12-18 저녁 CET</td><td>OAT-Bund 134.3bp(유럽 장중 반영 제한)</td><td>Med (N2 예정 청산, 유럽 우선순위 5로)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>美 트리플 위칭(~$8.3tn) · S&amp;P 7,293-7,301 · VIX 17.40 · Williams "더 긴축적 정책 필요" · 1월 ~20bp 가격</td><td class="num">2026-12-18</td><td>2y 4.82% 보합 · 10y 4.985% · DXY 106.44</td><td>Med-High (미국 Bear 하향 재료)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>유가 정산: <b>WTI Feb $80.69 · Brent Mar $87.80</b> (Errata 3)</td><td class="num">2026-12-18</td><td>Brent Feb TV $90.02(정산 미확보)</td><td>Low-Med (N3 레벨 기준 교정)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>OFAC 이란 석유·석유화학 관련 12개사·4명 제재 · 베를린 8개국(사우디 포함) "상선 공격 중단, 협상 우선" (Errata 5)</td><td class="num">2026-12-18</td><td>반응 미확인</td><td>Low-Med (N3 양 꼬리 재료)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>IRGC "유조선 2척 기뢰 폭발·화재·표류" vs AFP·BIMCO "드론·미사일" · 이란군 "Strait Authority 허가 필수"</td><td class="num">2026-12-19</td><td>주말 휴장 · 12/21 개장 반영</td><td>Med (N3 트리거 미발동)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>이란 의원(Samsami) "Pezeshkian 대통령 탄핵안 제출"</b>, 사유 유가 수입 감소·고인플레 (12/13 노동장관 탄핵안 부결 선례)</td><td class="num">2026-12-20</td><td>주말 휴장</td><td>Low-Med (이란 내정 압력 = 중동 Bull 재료, 단일 출처)</td><td><span class="tag t-m">M</span> ⚠ verify(NCRI 단일, 반체제 단체) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>BTC $46.3k(24h −1.5%, 12/19 반등 반납)</td><td class="num">2026-12-20~21</td><td>—</td><td>Low</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>Houthi 드론 Jeddah Khazeen LPG 시설 타격(연합군 확인)</b> · Jizan 항·동서 송유관 펌프장 주장(미확인) · 연합군 "확고한 대응" (Errata 2)</td><td class="num">2026-12-20</td><td>12/21 Brent Feb +0.7% $90.61 · Aug27 +1.5% $81.15</td><td>Med (N3 콜 "설비 손실" 트리거 부분 충족, 미발동)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 상원 수출통제 패키지 만장일치 처리</b>(NDAA에서 분리) (Errata 1)</td><td class="num">2026-12-20 새벽</td><td>주말 휴장</td><td>Med-High (12-21판 누락)</td><td><span class="tag t-m">M</span>(WSJ) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>한국 12/1-20 수출 $78.86bn(+83.5%)·반도체 $39.28bn(+237.3%) 역대 최대</b> · KOSPI +2.72% 5,290.34 · 외인 12거래일 연속 매도</td><td class="num">2026-12-21</td><td>삼성 +4.21% · SK하이닉스 +1.80% · KRW 1,333.5(TV)</td><td>Med (N5 재진입 3조건 중 외인 전환 미충족, 1/1 판정 선행)</td><td><span class="tag t-m">M</span> ⚠ verify(관세청) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 하원 칩 수출통제 패키지 331-0 통과 → 대통령 서명 송부</b> · 中 외교부 "단호한 조치" · 네덜란드 총리 반대</td><td class="num">2026-12-21 (美 저녁)</td><td>장중 표결 예고에 NVDA 장중 하락 후 +0.2% · SMH −1.0% · CNH 6.709 무반응</td><td><b>High (N7 conv 2 트리거 발동, 미중 Base 전제 초과)</b></td><td><span class="tag t-f">F</span>(WSJ·Reuters) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>美 S&amp;P +0.66% 7,349.16(4일 연속) · 2y 4.858%·10y 5.016% · 1/27 인상 85% · DXY 8주 연속 상승 후 −0.2%</td><td class="num">2026-12-21</td><td>VIX 17.0 · 금 −1% $3,619 · BTC $44.8k</td><td>Med (N1 반증선 ~14bp, "위험선호 + 금리 상승" 지속)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>Jazan 항 부두 발사체 피격, 근로자 1명 사망·2명 부상</b>, 운영 영향 없음(사우디 국영 매체) (Errata 2, 12-22판 누락) <span class="badge-new">NEW</span></td><td class="num">2026-12-20</td><td>주말 휴장 · 12/21 Brent +0.7%</td><td>Med (사우디 영토 내 사망 = 카드 2 근접 트리거 신설, 도심 아님 → 미발동)</td><td><span class="tag t-m">M</span> ⚠ verify(SPA) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>UKMTO: Faw 남동 32nm 유조선 발사체 2발 피격 · Hormuz 벌크선·유조선 화재 · 쿠웨이트군 드론·미사일 위협 · 이란 "美가 이라크 남부서 이란인 3명 살해, 보복" 주장 <span class="badge-new">NEW</span></td><td class="num">2026-12-21</td><td>Brent Feb 정산 $90.61(+0.7%)</td><td>Med (북걸프 접근 해역 확산, 적재 중단 확인 없음)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 칩 수출통제 법안 송부 첫 거래일: KOSPI −2.21% 5,173.41·SK하이닉스 −5.21%·삼성 −3.61%</b> · 외인 13거래일 연속 −₩1.13조 · Nikkei −0.69% · TSMC −2.3% <span class="badge-new">NEW</span></td><td class="num">2026-12-22 (아시아)</td><td>USD/KRW 1,339.3 · USD/TWD 33.10</td><td>Med-High (N5 청산 판단 사후 검증, N8 소폭 유리)</td><td><span class="tag t-f">F</span>(지수, 복수) <span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>中 상무부 "美가 이 길을 고집하면 대응 조치"</b> — 법안명 Export Controls Modernization Act of 2026, 서명 대기 <span class="badge-new">NEW</span></td><td class="num">2026-12-22</td><td>CNH 6.7107(+0.06%) 무반응 · MP Materials 장중 +11.7%</td><td>Med-High (N7 사이즈업 트리거 미발동 — 조건부 경고)</td><td><span class="tag t-m">M</span>(Quartz·Xinhua) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>美 칩 급락: SOX −4.57%·NVDA −4.6%·Cadence −13.9%·Synopsys −10.7%·Marvell −7.6%</b> → S&amp;P −0.42% 7,318.07(5일 만의 하락)·Nasdaq −1.08% <span class="badge-new">NEW</span></td><td class="num">2026-12-22</td><td>VIX 17.34(장중 18.2) · 2y 4.852% 보합 · 10y 5.02%</td><td>High (기술 축 하방 꼬리 실현, 금리·FX 미전달)</td><td><span class="tag t-m">M</span> <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>컨퍼런스보드 12월 소비자신뢰 92.2</b>(11월 102.4, 컨센 102.0)·기대 73.8·기대인플레 5.4% <span class="badge-new">NEW</span></td><td class="num">2026-12-22 10:00 ET</td><td>2y 무반응</td><td>Med (N1 성장 둔화 근거, 12/23 PCE 대기)</td><td><span class="tag t-f">F</span>(Conference Board) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td><b>이란 "유조선 4척 화재"</b>(IRNA·IRGC 기뢰 주장, 독립 확인 없음) · IRGC "곧 봉쇄 돌파" · 美 SPR 1982년 이후 최저 <span class="badge-new">NEW</span></td><td class="num">2026-12-22</td><td><b>Brent Feb $93.90(+3.6%)·WTI $84.34(+3.3%)</b>·Aug27 $82.50 · CTA 숏 커버</td><td>High (N3 콜 거리 축소·풋 OTM 확대, Feb27 옵션 만기 → 롤 판정 12/24)</td><td><span class="tag t-m">M</span> ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>OAT 10y +8.8bp 4.657% → OAT-Bund 141.6bp(+5.2bp) · 佛 고유 재료 미확인 <span class="badge-new">NEW</span></td><td class="num">2026-12-22</td><td>Bund +3.5bp · BTP-Bund 105.1bp</td><td>Low-Med (N2 종결 후, 카드 5 트리거 145bp까지 ~3bp)</td><td>⚠ verify(TV 단일) <span class="tag t-pc">pc</span></td></tr>
+        <tr><td>Trump–Eisenkot Mar-a-Lago 첫 회담(비공개, 의제 이란·가자) — 결과 실행 이후 <span class="badge-new">NEW</span></td><td class="num">2026-12-22 17:00 ET</td><td>—</td><td>Med (N3 풋레그 반증 경로 "美·이스라엘 공습 재개" 관련, 결과 확인 필요)</td><td><span class="tag t-m">M</span>(i24NEWS) ⚠ verify <span class="tag t-pc">pc</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote"><span class="tag t-pc">pc</span> = post-cutoff (라이브 조회 기반, 단말 재확인 권고). 12-23 일일: 12-22판 이후 신규 9건 NEW(12/20 Jazan 항 사망·12/21 UKMTO는 12-22판 조사 구간 누락분 → Errata 2). 걸프 도심 사망·美 함정 공격·북걸프 적재 중단: 12/22까지 보고 없음. 12-22 일일: 12-21판 이후 신규 5건 NEW(12/20 사건 2건은 12-21판 조사 구간 누락분 → Errata). 걸프 도시 사망·美 함정 공격·북걸프 적재 중단: 12/14-21 전 기간 보고 없음, 사우디 설비 피격은 12/20 첫 확인.</p>
+  </section>
+
+  <!-- ============ 8. HARD CATALYST CALENDAR ============ -->
+  <section>
+    <h2 class="sec">Hard Catalyst Calendar <span class="n">옵션 만기는 관련 날짜 이후 · 12-21 전면: 2주 일정 별도 쿼리로 재검증(§5.4)</span></h2>
+    <div class="tblwrap">
+    <table>
+      <thead><tr><th>날짜</th><th>이벤트</th><th>연결 트레이드</th><th>왜 중요한가</th></tr></thead>
+      <tbody>
+
+                <tr><td class="num">12-23 (수, 22:30 KST ⚠ verify)</td><td>美 <b>11월 PCE</b>(헤드 0.0%·core +0.2% m/m, core 3.3-3.4% y/y — TE·Reuters 폴 vs Reuters 12/21 3.4%, Errata 3; Pantheon core ~0.26%) · Q3 GDP 확정 4.3% · 내구재 −0.5% · 신규주택 약 −6% · 실업수당 · EIA 주간(SPR 1982년 이후 최저 지속 여부) · BoC 의사록 · ECB 2.75% 발효</td><td>N1, N6, N3</td><td><b>core ≥0.3% m/m → N1 잔여 절반 선제 축소</b>(12-21 신설) · 12/22 소비자신뢰 급락 뒤라 약한 PCE는 1월 인상 확률을 흔들 수 있음</td></tr>
+        <tr><td class="num">12-22~2027-01 초 (⚠ verify)</td><td><b>대통령 칩 수출통제 패키지 서명/거부 결정</b>(헌법상 송부 후 10일, 일요일 제외 — 송부 일자 미확인) · 中 상무부 대응 조치</td><td>N7, N8</td><td>서명 → N7 캡 내 사이즈업 검토 · 거부 → conv 1.5 · MOFCOM 핵심광물 대응 → 미중 즉시 재평가 · 12/22 中 상무부 "고집하면 대응" 조건부 경고</td></tr>
+        <tr><td class="num">12-24 (목)</td><td><b>N3 Feb27 105/125 콜 → Mar27 롤 판정(유럽 장)</b> <span class="badge-new">NEW</span> · 美·英 조기 마감 · 獨·伊·스위스 휴장 · 도쿄 12월 CPI(core 3.2% 예상, 日 기준 12/25 08:30 JST 가능 ⚠ verify)</td><td>N3, N4</td><td>롤 기준: Feb 정산 ≥$95 + 걸프 질적 트리거 ≥1 → Mar27 롤(1/2), 아니면 소멸(Errata 1) · 도쿄 core 가속 + 1월 BOJ OIS &gt;50% → N4 conv 3 복원</td></tr>
+        <tr><td class="num">12-24~26</td><td>러 국방부 성탄 48시간 휴전(1차) · 12/25 美·英·유럽 휴장</td><td>N3 풋</td><td>이행 여부 = 1/8 이후 연장의 선행</td></tr>
+        <tr><td class="num">12-28 (월)</td><td>BOJ 12월 회의 요약 의견(일자 ⚠ verify, 단일 출처) · <b>Brent Feb27 옵션 만기 추정</b>(선물 LTD 12/31의 3영업일 전, ICE ⚠ verify) · <b>전면 개정(월요일)</b></td><td>N4, N3, 전 트레이드</td><td>N3 콜 롤은 12/24에 선결정(12-23 변경) · 1주 채점(12/18 → 12/24)·미중/중동 확률 재평가</td></tr>
+        <tr><td class="num">12-29~30 (감시 창)</td><td><b>PLA "Justice Mission 2025" 1주년</b>(2025-12-29~30 봉쇄형 훈련 선례, Errata 7) — 예정 일정 아님</td><td>N8, N7</td><td>명명 훈련 시 N8 사이즈업</td></tr>
+        <tr><td class="num">12-31~01-02</td><td>러-우 신년 48시간 휴전 · SK하이닉스 연말 배당(~₩14tn, 지급일 ⚠ verify)</td><td>N3 풋</td><td>휴전 연속 이행 확인</td></tr>
+        <tr><td class="num">2027-01-01</td><td>한국 12월 수출(산업부)</td><td>N5, N9</td><td>≥$62.98bn + DRAM 상승 → N5 재진입 심사 · MoM 감소 → N9 재심사</td></tr>
+        <tr><td class="num">2027-01-03~04</td><td>美 신의회(Democrats) 출범 · Coons 상원 외교위원장 "전쟁 경위 검토"</td><td>N7, N3, N1</td><td>거부권 시 재의결 · 전쟁권한·NDAA 재추진</td></tr>
+        <tr><td class="num">2027-01-05</td><td>USTR 301 관세 서면의견 마감</td><td>N7, N8</td><td>14개국 대응 수위</td></tr>
+        <tr><td class="num">2027-01-06~08</td><td>러-우 정교회 성탄 휴전(3차)</td><td>N3 풋</td><td>이후 연장 여부 = 유럽 Bull 판정</td></tr>
+        <tr><td class="num">2027-01-10</td><td>미중 휴전 만기(연장 미공식화)</td><td>N7</td><td>N7 만기(Mar27)는 이후 · 단기 연장 시 1/3 정리</td></tr>
+        <tr><td class="num">2027-01 중순 (⚠ verify)</td><td>美 12월 CPI</td><td>N1</td><td>core ≥0.4% → N1 잔여 절반 · ≤0.2% → 재확대 조건 1/2</td></tr>
+        <tr><td class="num">2027-01-21~22</td><td>BOJ 회의 · 전망 보고서</td><td>N4</td><td>N4 만기(Mar27)는 이후 · 연속 인상 시사 → N4 유리</td></tr>
+        <tr><td class="num">2027-01-25~</td><td>USTR 관세 공청회</td><td>N7</td><td>발효는 빨라야 2월</td></tr>
+        <tr><td class="num">2027-01-27</td><td>FOMC · Warsh 태스크포스 보고(점도표 관행)</td><td>N1, N6</td><td>인상 + 추가 시사 → N1 잔여 청산 · 점도표 축소 → N1 1/2 검토</td></tr>
+        <tr><td class="num">2027-01 말</td><td>N8 시간 반증 기한</td><td>N8</td><td>Feb27 만기 이전 판정</td></tr>
+        <tr><td class="num">2027-02-17</td><td>BIS 원격접근 규정 기존고객 유예 종료</td><td>N7</td><td>AI 칩 수요 지역 재배분</td></tr>
+        <tr><td class="num">2027-03 (⚠ verify)</td><td>CR 만기(3/19 vs "3월") · OPEC+ MSC 재협의 마감</td><td>N1, N3</td><td>셧다운 꼬리 재등장 · 2027 기준선</td></tr>
+        <tr><td class="num">2027-06-06</td><td>OPEC+ 장관회의(2027 쿼터)</td><td>N3</td><td>N3 풋레그 만기(Aug27)를 이 날짜 이후로 둔 근거</td></tr>
+        <tr><td class="num">2027-06-23</td><td>Sec.301 반도체 관세 인상 예정 ⚠ verify</td><td>N7</td><td>칩 공급망 비용</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smallnote">12-21 전면: 2주 일정을 Newsquawk Week in Focus·Trading Economics·FXStreet·Reuters(Kitco) 4개 출처로 재검증 → BOJ 10월 의사록·RBA 의사록 12/22로 정정(Errata 2), Riksbank·BoC 의사록·英 GDP·獨伊 휴장 추가, PLA 연말 감시 창 신설(Errata 7), N3 Feb27 콜 롤 판정 12/28 추가. 12-23 일일: 12-22 행 제거(발표 완료), <b>N3 롤 판정 12/28 → 12/24</b>(Brent Feb27 옵션 만기 추정 12/28 = 판정일과 충돌, Errata 1), 12/28 전면 개정 명시. 12-22 일일: 12-21 행 제거(집행·발표 완료), 대통령 서명 결정 창 신설, 12/23 core PCE y/y 컨센 밴드화. 12/28~1/1 주간은 출처들이 아직 목록을 내지 않음(Newsquawk "올해 마지막 Week in Focus"). 옵션 만기 확인: N1 Sep27 · N3 Feb27(콜, 12월 말 ICE 만기 — 롤 대상) / Aug27(풋) · N4 Mar27 · N7 Mar27 · N8 Feb27 → 모두 관련 카탈리스트 이후, 단 N3 Feb27 콜은 1/3 신의회·1/10 이전 만기(추정 12/28)라 12/24 롤 판정 필요.</p>
+  </section>
+
+  <!-- ============ 9. LIVE VERIFICATION CHECKLIST ============ -->
+  <section>
+    <h2 class="sec">Live Verification Checklist <span class="n">⚠ verify 항목 집계</span><span class="hint">실행 전 Bloomberg/단말에서 확인 · 확인 실패 29건(항목 기준)</span></h2>
+    <ol class="check">
+      <li><span class="pill">RATES</span>Fed 12/9 성명·SEP 원문(federalreserve.gov 미조회) · <b>CME FedWatch 1월 원값(12/22 미확보, 12/21 Reuters 85% 승계)</b> · SOFR Sep27·ZQ (N1)</li>
+      <li><span class="pill">RATES</span><b>UST par 12/22: 2y 4.852%(TV·Treasury 곡선 4.85% 정합) — N1 5.00%까지 15bp</b> · 3m·5y·30y(TV 단일) · BEI·TIPS · MOVE</li>
+      <li><span class="pill">RATES</span><b>OAT 12/22 +8.8bp(4.657%)·OAT-Bund 141.6bp 원인</b>(佛 고유 재료 여부, TV 단일) · N2 청산 체결가(134.3-136.4bp 밴드) · BTP-Bund 105.1bp · 佛 등급 일정</li>
+      <li><span class="pill">RATES</span>BOJ 12/18 성명·기자회견 원문·<b>10월 의사록(12/22) 원문</b>(boj.or.jp) · JGB 10y·30y · KTB 3y</li>
+      <li><span class="pill">FX</span>USD/JPY 161.68(TV 단일) · MOF 개입 · N4 Mar27 IV·RR · DXY 106.13 · EUR/USD 1.0701(TV 단일)</li>
+      <li><span class="pill">FX</span>USD/KRW 밴드 1,336.8(TV)-1,339.3(서울 15:30) · USD/CNH 6.7107 · USD/TWD · CNY fix · N7·N8 IV</li>
+      <li><span class="pill">CMDTY</span><b>Brent Feb27 옵션 만기일(추정 12/28, ICE 원문) — N3 롤 판정 12/24의 전제</b> · Mar27 105/125 콜스프레드 롤 비용 · Feb 정산 $93.90(Bloomberg via Rigzone) ICE 원값 · Mar27 $91.34·Aug27 $82.50(TV 단일)</li>
+      <li><span class="pill">CMDTY</span>WTI Feb 정산 밴드 $84.34-84.46 · EIA 주간(12/23) · SPR 259.4mb · Kpler Hormuz 흐름 · UANI·JMIC 주간 통항(N3 풋 익절 조건 &gt;400척) · OVX·TTF</li>
+      <li><span class="pill">CMDTY</span>Gold·Silver(TV) · Copper(미조회) · MP Materials 장중 +11.7%(희토류 대응 헤지 해석 단일)</li>
+      <li><span class="pill">EQUITY</span>외인 13거래일 누계(KRX) · SK하이닉스 자사주 종료 DART 원문 · KOSPI200 풋 OI</li>
+      <li><span class="pill">EQUITY</span>TAIEX(연속 미확보) · TOPIX·HSCEI(미조회) · HSI·Nikkei·STOXX 600·DAX(TV 단일)</li>
+      <li><span class="pill">EQUITY</span><b>S&amp;P Global NVIDIA 등급 AA−·부정적 전망(Company Chronicle 단일)</b> · Cadence −13.9%·Synopsys −10.7% 원인(동 매체 "단일 원인 확인 불가") · SMH(TV 단일)</li>
+      <li><span class="pill">EQUITY</span>Micron 12/18 경고 원문 · CRWV·NBIS(−6.4%)·AVGO·ORCL(TV 단일) · BTC $48.0k(+6.8%, 원인 미확인)</li>
+      <li><span class="pill">VOL</span>VKOSPI(N9 재심사 전제) · SOX/SMH IV(AI 칩 하방 롱볼 심사, 12/28) · KOSPI200 Mar27 풋 IV · VIX 기간구조(연말) · Brent 콜 스큐(롤 비용)</li>
+      <li><span class="pill">EVENT</span><b>수출통제 법안: 최종 법안명(Export Controls Modernization Act of 2026)과 AI Overwatch·MATCH·Chip Security 관계(congress.gov) · 송부 일자·서명 기한(10일, 일요일 제외) · 백악관 입장</b></li>
+      <li><span class="pill">EVENT</span><b>中 상무부 12/22 성명 원문(Xinhua 링크 미조회)</b> · 구체 대응(희토류·핵심광물·엔티티 리스트) · 네덜란드·日·韓 장비 통제 정렬 반응</li>
+      <li><span class="pill">EVENT</span>트럼프–시진핑 12/15 만찬 공식 리드아웃 · 1/10 휴전 연장 공식 발표 여부</li>
+      <li><span class="pill">EVENT</span><b>Trump–Eisenkot 12/22 회담 결과</b>(이란 공습 재개·협상 공동전략 여부 = N3 풋 반증 경로) · Trump 12/21 "이란 항복·합의 원해" SNS 원문</li>
+      <li><span class="pill">EVENT</span><b>Jazan 항 12/20 사망 SPA 원문</b>(가해 주체·Houthi 주장) · Jeddah Khazeen LPG 피해·가동 차질(아람코) · Jizan 항·동서 송유관 펌프장 주장 독립 확인</li>
+      <li><span class="pill">EVENT</span><b>12/22 이란 "유조선 4척 화재" 독립 확인(UKMTO·CENTCOM·선명·사상자)</b> · 12/21 Faw 남동 피격 선박 · Basra·Kuwait 적재 중단 여부 · Lilac 7명·Mulberry 3명 실종자 후속</li>
+      <li><span class="pill">EVENT</span>이란 "美, 이라크 남부서 이란인 3명 살해" 주장 독립 확인 · "Persian Gulf Strait Authority" 허가제 시행 여부 · IRGC "봉쇄 돌파" 실행 여부</li>
+      <li><span class="pill">EVENT</span>Pezeshkian 탄핵안(NCRI 단일, 이란 의회·IRNA 원문) · Qatar·Oman 중재 본문 · OFAC 12/18 제재 원문 · 베를린 8개국 성명 원문</li>
+      <li><span class="pill">EVENT</span>佛 12/18 최종 채택 표수·헌법위원회 회부·12/31 전 공포(Assemblée)</li>
+      <li><span class="pill">EVENT</span>러-우: 12/24-26 휴전 이행 · 포로 교환 완료 규모 · Kremlin·우크라이나 원문</li>
+      <li><span class="pill">EVENT</span>NVIDIA 10-Q EDGAR 본문(보증 $3.5bn·대만 벌금) · 대만 MOEA 원문 · 상원 은행위 NVIDIA 증언 일정</li>
+      <li><span class="pill">EVENT</span>한국 12/1-20 수출 관세청 원문 · DRAM 12월 계약가 · USTR 연방관보 · <b>中 12월 LPR 결과(12/21, 미확인)</b></li>
+      <li><span class="pill">EVENT</span>美 PCE·GDP 12/23 발표 시각(BEA, 22:30 KST 가정) · 도쿄 CPI 일자(12/24 vs 12/25) · BOJ 요약 의견 일자(12/28)</li>
+      <li><span class="pill">POSITIONING</span>CFTC 비상업 net(원유·JPY·UST) · CTA 원유 숏 커버 규모(Kpler) · 한국 메모리 외인 숏 잔고 · 딜러 감마(연말)</li>
+      <li><span class="pill">FUND</span>TGA · 레포·SOFR-IORB · <b>HY·IG(테크) 스프레드·네오클라우드 CDS(미확보)</b> · SK하이닉스 배당 지급일</li>
+    </ol>
+    <p class="smallnote">12-23 일일: 29건(항목). 해소: STOXX 600 · USD/KRW 서울 종가 · Brent Feb 12/22 정산 · 12/22 소비자신뢰(Conference Board) · KOSPI 종가 복수 교차. 신규: Brent Feb27 옵션 만기일(N3 롤 전제) · OAT +8.8bp 원인 · 中 상무부 원문 · 법안명 관계 · Trump–Eisenkot 결과 · Jazan 항 사망 원문 · 이란 "유조선 4척" · S&amp;P Global NVIDIA 등급. 통합: N5 P&amp;L(종결) 삭제, Micron·CRWV 항목 병합. 12-22판 기록은 archive/2026-12-22.html.</p>
+  </section>
+
+  <div class="foot">
+    <p><b>Disclaimer.</b> 본 문서는 내부 의사결정용 워킹 도큐먼트로 투자권유가 아니다. 확률·variant view·사이징은 전략가 주관 <span class="tag t-v">V</span>이며, <span class="tag t-f">F</span> 사실은 2026-12-23 기준 1차 자료·복수 통신 보도 라이브 조회 기반으로 단말 재확인을 전제한다. 모든 거래는 명시된 invalidation에서 청산한다. 모르는 수치는 ⚠ verify 또는 "데이터 미확보, 라이브 확인 필요"로 표기했으며 임의 생성하지 않았다.</p>
+    <p><b>개정 이력.</b> 2026-06-26 초판(4섹션, T1~T8) · 2026-11-23 전면 개정(Errata 6건, Prior Book Scorecard 신설, 1 미국 통화·재정 신설·미중 1→5, 블로터 N1~N8) · 11-24~11-29 일일 5회 · 2026-11-30 전면(동북아 4→3·유럽 3→4) · 12-01~12-06 일일 6회 · 2026-12-07 전면(Fed 축 합산 손실 한도 NAV 0.6% 신설) · 12-08~12-13 일일 6회(N2 130bp 규칙·N5 단계 익절·FOMC +25bp·Eisenkot 정부) · 2026-12-14 전면(1주 PAID 3·FLAT 3·LOSS 2, N3 콜 절반 정리, N9 조건부 신규) · 12-15~12-20 일일 6회(N3 풋 1/3 익절, 佛 예산 채택, BOJ 1.50%, N5 청산, N9 미집행 종결). 일별 상세는 UPDATE_SPEC.md §7 및 <a href="archive/">archive/</a>. · <b>2026-12-21 전면 개정(월요일)</b>: Errata 정정 3건(하원 수출통제 "연장 표결" → 신규 3법안 하원 표결 추진·BOJ/RBA 의사록 12/22·12/18 유가 정산 WTI $80.69·Brent Mar $87.80)·보완 4건(트럼프 12/14·15·17 대이란 발언·OFAC 12/18 제재·베를린 8개국 성명·1월 인상 ~80%·PLA 2025-12-29 선례). 1주 채점(12/11 → 12/18) PAID 3(N2·N6·N7)·FLAT 1(N8)·LOSS 4(N1·N3·N4·N5) — "위험선호 + 금리 상승" 사분면 → N1+N4 합산 손실 한도 NAV 0.4% 신설. 우선순위 미중 5→4·유럽 4→5. 확률 미국 45/22/33·중동 45/26/29·동북아 49/17/34·미중 56/15/29·유럽 65/22/13. N1 conv 3.5→3(12/23 core PCE ≥0.3% 선제 절반 규칙), N4 3→2.5, N2 12/21 청산, N5·N9 재진입 보류, 신규 없음. N3 Feb27 콜 롤 판정 12/28. 반증 도달 0건, 확인 실패 27건. · <b>2026-12-22 일일</b>: 美 의회 칩 수출통제 패키지 통과(상원 12/20 만장일치·하원 12/21 331-0, 서명 대기) → N7 conv 1.5→2 트리거 발동(사이즈 불변) · Houthi Jeddah LPG 시설 피격 확인(N3 콜 트리거 부분) · N2 청산 집행 · 한국 12/1-20 반도체 수출 역대 최대·외인 12일 매도. Errata 정정 1·보완 2. 반증 도달 0건(최근접 N1 ~14bp), 확인 실패 28건. · <b>2026-12-23 일일</b>: 칩 수출통제 법안 첫 거래일(SOX −4.6%·NVDA −4.6%·KOSPI −2.2%·SK하이닉스 −5.2%·외인 13일 매도) · 中 상무부 조건부 대응 경고 → N7 conv 2 유지 · Brent Feb 정산 $93.90(+3.6%, 이란 "유조선 4척" 주장) · 소비자신뢰 92.2 · Errata 정정 1(N3 Feb27 옵션 만기 추정 12/28 → 롤 판정 12/24로 앞당김)·보완 2(12/20 Jazan 항 사망·법안명). 반증 도달 0건(최근접 N1 ~15bp), 확인 실패 29건.</p>
+    <p>Self-contained HTML · 외부 의존성 없음 (CDN/폰트/스크립트 미사용) · 오프라인·인쇄 렌더링 대응.</p>
+  </div>
+
+</div>
+</body>
+</html>
